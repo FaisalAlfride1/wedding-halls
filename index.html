@@ -632,6 +632,8 @@ function randId(n){
   } catch(e){ if (!state.me) state.me = randId(24); }
 })();
 function privPath(sfx){ return "private/" + state.ownerKey + (sfx || ""); }
+/* opening the private link in a tab that already shows the site only changes the hash: reload to apply it */
+window.addEventListener("hashchange", function(){ if (/(?:^#|&)k=[A-Za-z0-9]{32,64}/.test(location.hash || "")) location.reload(); });
 var cards = new Map();
 var queues = new Map();
 var timers = new Map();
