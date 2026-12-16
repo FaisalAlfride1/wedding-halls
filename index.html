@@ -191,6 +191,12 @@ textarea{resize:vertical;min-height:76px;line-height:1.7}
 .pend[hidden]{display:none}
 #addPanel summary .cnt{font-family:var(--font-mono);font-size:13px;color:var(--accent-ink, #8a5a12);margin-inline-start:6px}
 
+/* price filter */
+.pricebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 0}
+.plbl{font-size:13px;color:var(--muted)}
+.chip .n{font-family:var(--font-mono);font-size:12px;opacity:.7;margin-inline-start:5px}
+.pricebar .link[hidden]{display:none}
+
 /* toolbar */
 .toolbar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -500,6 +506,12 @@ table.cmp .cv{display:block;color:var(--muted);font-size:12px;margin-top:2px;ove
       </select>
     </label>
     </div>
+  </div>
+
+  <div class="pricebar" role="group" aria-label="تصفية بالسعر">
+    <span class="plbl">السعر بالألف:</span>
+    <div class="chips" id="pfilters"></div>
+    <button class="link" type="button" id="pClear" hidden>مسح</button>
   </div>
 
   <div class="whoami" id="whoami" hidden><span id="whoText"></span><button class="link" type="button" id="whoChange">تغيير الاسم</button></div>
@@ -1039,8 +1051,17 @@ function patchCard(c, h){
 }
 
 /* ---------- list ---------- */
-function visible(h){
-  if (!matchesQuery(h)) return false;
+var PRICES = [["lt10","أقل من 10",0,9999],["10-15","10-15",10000,15000],["15-20","15-20",15001,20000],["20-25","20-25",20001,25000],["25-30","25-30",25001,30000],["30+","30+",30001,Infinity]];
+function inRange(p, key){ for (var i = 0; i < PRICES.length; i++) if (PRICES[i][0] === key) return p >= PRICES[i][2] && p <= PRICES[i][3]; return false; }
+function priceOk(h){
+  if (!state.prices || !state.prices.size) return true;
+  var p = hallPrice(h);
+  if (p === null) return false;
+  var ok = false; state.prices.forEach(function(k){ if (inRange(p, k)) ok = true; });
+  return ok;
+}
+function visible(h){ return matchesQuery(h) && statusOk(h) && priceOk(h); }
+function statusOk(h){
   var st = h.status || "new";
   switch (state.filter){
     case "fav": return !!h.fav;
@@ -1105,6 +1126,7 @@ function render(){
   if (!$("qSuggestWrap").hidden) $("qSuggest").textContent = "أضف «" + state.qRaw + "» كقاعة جديدة";
   if (state.owner) renderCalc();
   renderReqs();
+  if (state.prices) renderPriceChips();
   refreshNames();
 }
 function renderSummary(){
@@ -1154,6 +1176,36 @@ FILTERS.forEach(function(f){
   });
   $("filters").appendChild(b);
 });
+state.prices = new Set();
+try { JSON.parse(localStorage.getItem("halls-prices") || "[]").forEach(function(k){ if (PRICES.some(function(r){ return r[0] === k; })) state.prices.add(k); }); } catch(e){}
+PRICES.forEach(function(r){
+  var b = el("button","chip"); b.type = "button"; b.dataset.k = r[0];
+  b.appendChild(el("span", null, r[1])); b._n = el("span","n"); b.appendChild(b._n);
+  b.setAttribute("aria-pressed", state.prices.has(r[0]) ? "true" : "false");
+  b.addEventListener("click", function(){
+    if (state.prices.has(r[0])) state.prices.delete(r[0]); else state.prices.add(r[0]);
+    b.setAttribute("aria-pressed", state.prices.has(r[0]) ? "true" : "false");
+    try { localStorage.setItem("halls-prices", JSON.stringify(Array.from(state.prices))); } catch(e){}
+    render();
+  });
+  $("pfilters").appendChild(b);
+});
+$("pClear").addEventListener("click", function(){
+  state.prices.clear();
+  Array.prototype.forEach.call($("pfilters").children, function(x){ x.setAttribute("aria-pressed","false"); });
+  try { localStorage.removeItem("halls-prices"); } catch(e){}
+  render();
+});
+function renderPriceChips(){
+  var counts = {};
+  state.halls.forEach(function(h){
+    if (!matchesQuery(h) || !statusOk(h)) return;
+    var p = hallPrice(h); if (p === null) return;
+    PRICES.forEach(function(r){ if (p >= r[2] && p <= r[3]) counts[r[0]] = (counts[r[0]] || 0) + 1; });
+  });
+  Array.prototype.forEach.call($("pfilters").children, function(b){ b._n.textContent = String(counts[b.dataset.k] || 0); });
+  $("pClear").hidden = !state.prices.size;
+}
 $("sort").addEventListener("change", function(){ state.sort = $("sort").value; render(); });
 listEl.addEventListener("focusout", function(){
   setTimeout(function(){ if (pendingOrder && !isTyping()) render(); }, 0);
