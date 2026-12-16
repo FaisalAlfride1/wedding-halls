@@ -163,6 +163,30 @@ textarea{resize:vertical;min-height:76px;line-height:1.7}
 .checks li::marker{color:var(--accent-ink)}
 .addform{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end}
 
+/* search */
+.search{position:relative;margin:0 0 12px}
+.search input{width:100%;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:99px;padding:10px 44px 10px 44px;font-size:16px;min-height:44px}
+.search input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.search svg{position:absolute;inset-inline-start:16px;top:50%;transform:translateY(-50%);width:18px;height:18px;fill:none;stroke:var(--muted);stroke-width:2;pointer-events:none}
+.search button{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--muted);font-size:14px;padding:8px 10px;cursor:pointer;min-height:36px}
+.search button[hidden]{display:none}
+.search input::-webkit-search-cancel-button{display:none}
+.qsuggest{margin:-4px 0 16px}
+.qsuggest[hidden]{display:none}
+/* hall suggestions */
+.reqs{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.reqs:empty{display:none}
+.reqs h3{margin:6px 0 0;font-size:14px;color:var(--muted);font-weight:500}
+.req{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);display:flex;flex-direction:column;gap:4px;font-size:14px}
+.req .rt{font-weight:700;overflow-wrap:anywhere}
+.req .rm{color:var(--muted);font-size:13px}
+.req .rs{align-self:flex-start;border-radius:99px;padding:1px 10px;font-size:12px;font-weight:700}
+.req .rs.pending{background:var(--accent-soft, #FCEBD0);color:var(--accent-ink, #8a5a12)}
+.req .rs.added{background:var(--ok-soft);color:var(--ok-ink)}
+.req .rs.rejected,.req .rs.duplicate{background:var(--bad-soft);color:var(--bad-ink)}
+.req .rr{font-size:13px;overflow-wrap:anywhere}
+#addPanel summary .cnt{font-family:var(--font-mono);font-size:13px;color:var(--accent-ink, #8a5a12);margin-inline-start:6px}
+
 /* toolbar */
 .toolbar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -453,6 +477,12 @@ table.cmp .cv{display:block;color:var(--muted);font-size:12px;margin-top:2px;ove
     </div>
   </details>
 
+  <div class="search" role="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <input type="search" id="q" placeholder="ابحث باسم القاعة أو الحي" aria-label="ابحث باسم القاعة أو الحي" autocomplete="off" enterkeyhint="search">
+    <button type="button" id="qClear" hidden aria-label="مسح البحث">مسح</button>
+  </div>
+
   <div class="toolbar">
     <div class="chips" id="filters" role="group" aria-label="تصفية"></div>
     <div class="headside">
@@ -473,19 +503,18 @@ table.cmp .cv{display:block;color:var(--muted);font-size:12px;margin-top:2px;ove
   <section class="list" id="list" aria-label="القاعات">
     <div class="empty" id="empty">جاري تحميل القاعات...</div>
   </section>
+  <div class="qsuggest" id="qSuggestWrap" hidden><button class="btn primary" type="button" id="qSuggest">اقترحها كقاعة جديدة</button></div>
 
   <details class="panel" id="addPanel">
-    <summary>أضف قاعة بنفسك</summary>
+    <summary>اقترح قاعة<span class="cnt" id="reqCount"></span></summary>
     <div class="body">
-      <p>تعرف قاعة زينة؟ أضفها هنا بسرعة، أو أرسل رابطها لفيصل.</p>
+      <p>اكتب اسم القاعة أو الصق رابطها من قوقل ماب. Claude يجيب تقييمها ورقمها وموقعها، ويضيفها للقائمة إذا كانت زينة. ويكتب لك تحت وش صار.</p>
       <form class="addform" id="addForm" autocomplete="off">
-        <label class="f" for="aName"><span>اسم القاعة</span><input id="aName" type="text" required></label>
-        <label class="f" for="aPhone"><span>رقم الجوال</span><input id="aPhone" type="tel" inputmode="tel" placeholder="05xxxxxxxx"></label>
-        <label class="f" for="aMaps"><span>رابط قوقل ماب</span><input id="aMaps" type="url" placeholder="https://"></label>
-        <label class="f" for="aArea"><span>الحي</span><input id="aArea" type="text"></label>
-        <label class="f" for="aSrc"><span>من رشحها</span><input id="aSrc" type="text"></label>
-        <button class="btn primary" type="submit" id="aSubmit">أضف القاعة</button>
+        <label class="f" for="aText"><span>اسم القاعة أو رابط قوقل ماب</span><input id="aText" type="text" required maxlength="400" placeholder="مثلا: قصر ليالي الفرح"></label>
+        <label class="f" for="aNote"><span>ملاحظة (اختياري)</span><input id="aNote" type="text" maxlength="200" placeholder="مثلا: حضرت فيها عرس وكانت حلوة"></label>
+        <button class="btn primary" type="submit" id="aSubmit">أرسل الاقتراح</button>
       </form>
+      <div class="reqs" id="reqs" aria-live="polite"></div>
     </div>
   </details>
 
@@ -611,7 +640,21 @@ var DEFAULTS = {
 };
 
 var state = { calc:defaultCalc(), db:null, halls:new Map(), config:Object.assign({}, DEFAULTS), filter:"all", sort:"fav", loaded:false,
-  owner:false, budget:null, user:null, me:null, votes:new Map(), names:{}, ownerKey:null, myName:"" };
+  owner:false, budget:null, user:null, me:null, votes:new Map(), names:{}, ownerKey:null, myName:"", q:"", qRaw:"", qTokens:[], reqs:new Map() };
+/* Arabic-friendly matching: أ/إ/آ = ا, ة = ه, ى = ي, no diacritics */
+function normAr(s){
+  return String(s || "").toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[\u0623\u0625\u0622\u0671]/g, "\u0627")
+    .replace(/\u0629/g, "\u0647").replace(/\u0649/g, "\u064A")
+    .replace(/\u0624/g, "\u0648").replace(/\u0626/g, "\u064A")
+    .replace(/\s+/g, " ").trim();
+}
+function matchesQuery(h){
+  if (!state.qTokens.length) return true;
+  var hay = normAr((h.name || "") + " " + (h.area || ""));
+  return state.qTokens.every(function(t){ return hay.indexOf(t) >= 0; });
+}
 function randId(n){
   var a = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", out = "";
   try { var b = new Uint8Array(n); crypto.getRandomValues(b); for (var i = 0; i < n; i++) out += a.charAt(b[i] % a.length); }
@@ -989,6 +1032,7 @@ function patchCard(c, h){
 
 /* ---------- list ---------- */
 function visible(h){
+  if (!matchesQuery(h)) return false;
   var st = h.status || "new";
   switch (state.filter){
     case "fav": return !!h.fav;
@@ -1035,8 +1079,11 @@ function render(){
     });
   }
   if (!state.loaded){ emptyEl.hidden = false; emptyEl.textContent = "جاري تحميل القاعات..."; }
-  else if (!state.halls.size){ emptyEl.hidden = false; emptyEl.textContent = "ما فيه قاعات للحين. أضفها من النموذج تحت."; }
-  else if (!pendingOrder && !shown){ emptyEl.hidden = false; emptyEl.textContent = "ما فيه قاعات بهذي التصفية."; }
+  else if (!state.halls.size){ emptyEl.hidden = false; emptyEl.textContent = "ما فيه قاعات للحين. اقترح قاعة من تحت."; }
+  else if (!pendingOrder && !shown){
+    emptyEl.hidden = false;
+    emptyEl.textContent = state.q ? ("ما لقيت قاعة باسم «" + state.qRaw + "»" + (state.filter !== "all" ? " في هذي التصفية." : ".")) : "ما فيه قاعات بهذي التصفية.";
+  }
   else if (!pendingOrder){ emptyEl.hidden = true; }
   var nCmp = 0; state.halls.forEach(function(h){ if (isV2(h.details)) nCmp++; });
   $("cmpBtn").hidden = nCmp < 2;
@@ -1046,7 +1093,10 @@ function render(){
   $("whoami").hidden = !state.myName;
   $("whoText").textContent = state.myName ? "تصوّت باسم: " + state.myName : "";
   $("calcPanel").hidden = !state.owner;
+  $("qSuggestWrap").hidden = !(state.loaded && state.q && !pendingOrder && !shown);
+  if (!$("qSuggestWrap").hidden) $("qSuggest").textContent = "اقترح «" + state.qRaw + "» كقاعة جديدة";
   if (state.owner) renderCalc();
+  renderReqs();
   refreshNames();
 }
 function renderSummary(){
@@ -1112,23 +1162,65 @@ listEl.addEventListener("focusout", function(){
   $("budget").addEventListener("change", function(){ flush("cfg-budget", save); });
 })();
 
-$("addForm").addEventListener("submit", function(ev){
-  ev.preventDefault();
+/* ---------- search ---------- */
+(function(){
+  var q = $("q");
+  function apply(){
+    state.qRaw = q.value.trim().slice(0, 60);
+    state.q = normAr(state.qRaw);
+    state.qTokens = state.q ? state.q.split(" ") : [];
+    $("qClear").hidden = !q.value;
+    render();
+  }
+  q.addEventListener("input", apply);
+  q.addEventListener("keydown", function(ev){ if (ev.key === "Escape"){ q.value = ""; apply(); } });
+  $("qClear").addEventListener("click", function(){ q.value = ""; apply(); q.focus(); });
+  $("qSuggest").addEventListener("click", function(){
+    $("aText").value = state.qRaw || "";
+    $("addPanel").open = true;
+    $("addPanel").scrollIntoView({behavior: "smooth", block: "start"});
+    setTimeout(function(){ try { $("aNote").focus(); } catch(e){} }, 350);
+  });
+})();
+
+/* ---------- hall suggestions: family writes requests, Claude researches and adds ---------- */
+var REQ_ST = {pending: "بانتظار Claude", added: "انضافت", rejected: "ما انضافت", duplicate: "موجودة أصلا"};
+function sendRequest(){
+  var text = $("aText").value.trim().slice(0, 400);
+  if (!text) return;
   if (!state.db){ toast("الحفظ غير متاح الحين"); return; }
-  var name = $("aName").value.trim();
-  if (!name) return;
-  var maps = $("aMaps").value.trim();
-  if (maps && !safeUrl(maps)){ toast("الرابط لازم يبدأ بـ https://"); return; }
-  var doc = {
-    name: name, type: "", area: $("aArea").value.trim(), phone: normPhone($("aPhone").value),
-    maps: maps, info: "", source: $("aSrc").value.trim(), added: today(),
-    fav: false, status: "new", price: null, inc: {}, notes: ""
-  };
+  if (!state.myName){ askName(sendRequest); return; }
+  var doc = { text: text, note: $("aNote").value.trim().slice(0, 200), by: state.myName, byId: state.me, at: new Date().toISOString(), status: "pending" };
   $("aSubmit").disabled = true;
-  state.db.collection("halls").add(doc).then(function(){
-    $("addForm").reset(); toast("انضافت القاعة");
-  }, function(){ toast("ما انضافت. حاول مرة ثانية."); }).then(function(){ $("aSubmit").disabled = false; });
-});
+  state.db.collection("requests").add(doc).then(function(){
+    $("addForm").reset();
+    toast("وصل اقتراحك. Claude بيراجعها ويضيفها إذا كانت زينة.");
+  }, function(){ toast("ما انرسل. حاول مرة ثانية."); }).then(function(){ $("aSubmit").disabled = false; });
+}
+$("addForm").addEventListener("submit", function(ev){ ev.preventDefault(); sendRequest(); });
+function renderReqs(){
+  var box = $("reqs"); if (!box) return;
+  var arr = Array.from(state.reqs.entries()).sort(function(a, b){ return String(b[1].at || "").localeCompare(String(a[1].at || "")); });
+  var pending = arr.filter(function(e){ return (e[1].status || "pending") === "pending"; }).length;
+  $("reqCount").textContent = pending ? "(" + pending + " بانتظار)" : "";
+  box.textContent = "";
+  if (!arr.length) return;
+  box.appendChild(el("h3", null, "آخر الاقتراحات"));
+  arr.slice(0, 12).forEach(function(e){
+    var r = e[1], st = r.status || "pending";
+    var card = el("div", "req");
+    card.appendChild(el("span", "rs " + (REQ_ST[st] ? st : "pending"), REQ_ST[st] || REQ_ST.pending));
+    var t = String(r.text || "");
+    card.appendChild(el("div", "rt", t.indexOf("http") === 0 ? "رابط قوقل ماب" + (r.hallName ? ": " + r.hallName : "") : t));
+    var meta = [];
+    if (r.by) meta.push("اقترحها " + (r.byId === state.me ? "أنت" : r.by));
+    if (r.at) meta.push(String(r.at).slice(0, 10));
+    if (r.note) meta.push(r.note);
+    card.appendChild(el("div", "rm", meta.join(" · ")));
+    if (r.result) card.appendChild(el("div", "rr", r.result));
+    box.appendChild(card);
+  });
+}
 
 /* ---------- hall profile (structured) ---------- */
 var ROWS = [
@@ -1654,6 +1746,12 @@ render();
   db.doc("config/main").onSnapshot(function(s){
     state.config = Object.assign({}, DEFAULTS, (s.exists && s.data()) ? s.data() : {});
     renderConfig(); render();
+  }, function(){});
+  db.collection("requests").onSnapshot(function(snap){
+    var m = new Map();
+    snap.docs.forEach(function(d){ var v = d.data(); if (v) m.set(d.id, Object.assign({}, v)); });
+    state.reqs = m;
+    renderReqs();
   }, function(){});
   db.collection("votes").onSnapshot(function(snap){
     var m = new Map();
