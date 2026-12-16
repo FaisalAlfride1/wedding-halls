@@ -185,6 +185,10 @@ textarea{resize:vertical;min-height:76px;line-height:1.7}
 .req .rs.added{background:var(--ok-soft);color:var(--ok-ink)}
 .req .rs.rejected,.req .rs.duplicate{background:var(--bad-soft);color:var(--bad-ink)}
 .req .rr{font-size:13px;overflow-wrap:anywhere}
+.addmsg{margin:10px 0 0;font-size:14px;color:var(--bad-ink)}
+.addmsg[hidden]{display:none}
+.pend{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;background:var(--accent-soft, #FCEBD0);color:var(--accent-ink, #8a5a12);border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700}
+.pend[hidden]{display:none}
 #addPanel summary .cnt{font-family:var(--font-mono);font-size:13px;color:var(--accent-ink, #8a5a12);margin-inline-start:6px}
 
 /* toolbar */
@@ -503,18 +507,18 @@ table.cmp .cv{display:block;color:var(--muted);font-size:12px;margin-top:2px;ove
   <section class="list" id="list" aria-label="القاعات">
     <div class="empty" id="empty">جاري تحميل القاعات...</div>
   </section>
-  <div class="qsuggest" id="qSuggestWrap" hidden><button class="btn primary" type="button" id="qSuggest">اقترحها كقاعة جديدة</button></div>
+  <div class="qsuggest" id="qSuggestWrap" hidden><button class="btn primary" type="button" id="qSuggest">أضفها كقاعة جديدة</button></div>
 
   <details class="panel" id="addPanel">
-    <summary>اقترح قاعة<span class="cnt" id="reqCount"></span></summary>
+    <summary>أضف قاعة<span class="cnt" id="reqCount"></span></summary>
     <div class="body">
-      <p>اكتب اسم القاعة أو الصق رابطها من قوقل ماب. Claude يجيب تقييمها ورقمها وموقعها، ويضيفها للقائمة إذا كانت زينة. ويكتب لك تحت وش صار.</p>
+      <p>اكتب اسم القاعة أو الصق رابطها من قوقل ماب، وتنضاف للقائمة على طول. Claude يكمل الباقي: الرقم والتقييم والحي وملاحظات الزوار.</p>
       <form class="addform" id="addForm" autocomplete="off">
         <label class="f" for="aText"><span>اسم القاعة أو رابط قوقل ماب</span><input id="aText" type="text" required maxlength="400" placeholder="مثلا: قصر ليالي الفرح"></label>
         <label class="f" for="aNote"><span>ملاحظة (اختياري)</span><input id="aNote" type="text" maxlength="200" placeholder="مثلا: حضرت فيها عرس وكانت حلوة"></label>
-        <button class="btn primary" type="submit" id="aSubmit">أرسل الاقتراح</button>
+        <button class="btn primary" type="submit" id="aSubmit">أضف القاعة</button>
       </form>
-      <div class="reqs" id="reqs" aria-live="polite"></div>
+      <p class="addmsg" id="addMsg" role="status" hidden></p>
     </div>
   </details>
 
@@ -869,6 +873,8 @@ function buildCard(id){
   r.statusRow.appendChild(r.status); r.statusRow.appendChild(r.sent);
   c.appendChild(r.statusRow);
 
+  r.pend = el("span","pend","جديدة · Claude يكمل بياناتها"); r.pend.hidden = true;
+  c.appendChild(r.pend);
   r.info = el("p","info");
   c.appendChild(r.info);
 
@@ -992,10 +998,12 @@ function patchCard(c, h){
 
   if (act !== r.status) r.status.value = st;
   r.sent.textContent = h.sentAt ? "آخر إرسال: " + h.sentAt : "";
-  r.info.textContent = h.info || "";
+  var pending = h.enrich === "pending";
+  r.pend.hidden = !pending;
+  r.info.textContent = h.info || (pending ? "انضافت" + (h.source ? " من " + h.source : "") + ". رقمها وتقييمها ينضافون قريب." : "");
 
   var phone = normPhone(h.phone);
-  r.phone.textContent = phone ? localPhone(phone) : "لا يوجد رقم";
+  r.phone.textContent = phone ? localPhone(phone) : (pending ? "الرقم ينضاف قريب" : "لا يوجد رقم");
   r.copy.hidden = !phone;
   r.src.textContent = h.source ? "رشحها: " + h.source : "";
 
@@ -1079,7 +1087,7 @@ function render(){
     });
   }
   if (!state.loaded){ emptyEl.hidden = false; emptyEl.textContent = "جاري تحميل القاعات..."; }
-  else if (!state.halls.size){ emptyEl.hidden = false; emptyEl.textContent = "ما فيه قاعات للحين. اقترح قاعة من تحت."; }
+  else if (!state.halls.size){ emptyEl.hidden = false; emptyEl.textContent = "ما فيه قاعات للحين. أضف قاعة من تحت."; }
   else if (!pendingOrder && !shown){
     emptyEl.hidden = false;
     emptyEl.textContent = state.q ? ("ما لقيت قاعة باسم «" + state.qRaw + "»" + (state.filter !== "all" ? " في هذي التصفية." : ".")) : "ما فيه قاعات بهذي التصفية.";
@@ -1094,7 +1102,7 @@ function render(){
   $("whoText").textContent = state.myName ? "تصوّت باسم: " + state.myName : "";
   $("calcPanel").hidden = !state.owner;
   $("qSuggestWrap").hidden = !(state.loaded && state.q && !pendingOrder && !shown);
-  if (!$("qSuggestWrap").hidden) $("qSuggest").textContent = "اقترح «" + state.qRaw + "» كقاعة جديدة";
+  if (!$("qSuggestWrap").hidden) $("qSuggest").textContent = "أضف «" + state.qRaw + "» كقاعة جديدة";
   if (state.owner) renderCalc();
   renderReqs();
   refreshNames();
@@ -1183,43 +1191,48 @@ listEl.addEventListener("focusout", function(){
   });
 })();
 
-/* ---------- hall suggestions: family writes requests, Claude researches and adds ---------- */
-var REQ_ST = {pending: "بانتظار Claude", added: "انضافت", rejected: "ما انضافت", duplicate: "موجودة أصلا"};
-function sendRequest(){
-  var text = $("aText").value.trim().slice(0, 400);
-  if (!text) return;
-  if (!state.db){ toast("الحفظ غير متاح الحين"); return; }
-  if (!state.myName){ askName(sendRequest); return; }
-  var doc = { text: text, note: $("aNote").value.trim().slice(0, 200), by: state.myName, byId: state.me, at: new Date().toISOString(), status: "pending" };
-  $("aSubmit").disabled = true;
-  state.db.collection("requests").add(doc).then(function(){
-    $("addForm").reset();
-    toast("وصل اقتراحك. Claude بيراجعها ويضيفها إذا كانت زينة.");
-  }, function(){ toast("ما انرسل. حاول مرة ثانية."); }).then(function(){ $("aSubmit").disabled = false; });
-}
-$("addForm").addEventListener("submit", function(ev){ ev.preventDefault(); sendRequest(); });
-function renderReqs(){
-  var box = $("reqs"); if (!box) return;
-  var arr = Array.from(state.reqs.entries()).sort(function(a, b){ return String(b[1].at || "").localeCompare(String(a[1].at || "")); });
-  var pending = arr.filter(function(e){ return (e[1].status || "pending") === "pending"; }).length;
-  $("reqCount").textContent = pending ? "(" + pending + " بانتظار)" : "";
-  box.textContent = "";
-  if (!arr.length) return;
-  box.appendChild(el("h3", null, "آخر الاقتراحات"));
-  arr.slice(0, 12).forEach(function(e){
-    var r = e[1], st = r.status || "pending";
-    var card = el("div", "req");
-    card.appendChild(el("span", "rs " + (REQ_ST[st] ? st : "pending"), REQ_ST[st] || REQ_ST.pending));
-    var t = String(r.text || "");
-    card.appendChild(el("div", "rt", t.indexOf("http") === 0 ? "رابط قوقل ماب" + (r.hallName ? ": " + r.hallName : "") : t));
-    var meta = [];
-    if (r.by) meta.push("اقترحها " + (r.byId === state.me ? "أنت" : r.by));
-    if (r.at) meta.push(String(r.at).slice(0, 10));
-    if (r.note) meta.push(r.note);
-    card.appendChild(el("div", "rm", meta.join(" · ")));
-    if (r.result) card.appendChild(el("div", "rr", r.result));
-    box.appendChild(card);
+/* ---------- add a hall: name or Google Maps link; Claude completes the rest (enrich: "pending") ---------- */
+function addMsg(t){ var m = $("addMsg"); m.textContent = t || ""; m.hidden = !t; }
+function findDup(name, maps){
+  var n = normAr(name), hit = null;
+  state.halls.forEach(function(h){
+    if (hit) return;
+    if (maps && h.maps && h.maps === maps) { hit = h; return; }
+    if (n && n.length >= 4){
+      var hn = normAr(h.name);
+      if (hn === n || (hn.indexOf(n) >= 0 && n.length >= 6) || (n.indexOf(hn) >= 0 && hn.length >= 6)) hit = h;
+    }
   });
+  return hit;
+}
+function addHall(){
+  var raw = $("aText").value.trim().slice(0, 400);
+  addMsg("");
+  if (!raw) return;
+  if (!state.db){ toast("الحفظ غير متاح الحين"); return; }
+  if (!state.myName){ askName(addHall); return; }
+  var m = /https:\/\/\S+/.exec(raw), maps = m ? m[0] : "";
+  if (!maps && /http:\/\//.test(raw)){ addMsg("الرابط لازم يبدأ بـ https://"); return; }
+  var name = raw.replace(maps, "").replace(/\s+/g, " ").trim();
+  var dup = findDup(name, maps);
+  if (dup){ addMsg("موجودة أصلا في القائمة باسم «" + dup.name + "». ابحث عنها فوق."); return; }
+  var note = $("aNote").value.trim().slice(0, 200);
+  var doc = {
+    name: name || "قاعة جديدة من رابط قوقل ماب", type: "", area: "", phone: "", maps: maps, info: "",
+    source: state.myName, added: today(), fav: false, status: "new", price: null, inc: {},
+    notes: note ? "ملاحظة " + state.myName + ": " + note : "",
+    enrich: "pending", input: raw, addedBy: state.me, addedAt: new Date().toISOString()
+  };
+  $("aSubmit").disabled = true;
+  state.db.collection("halls").add(doc).then(function(){
+    $("addForm").reset();
+    toast("انضافت القاعة. Claude بيكمل رقمها وتقييمها.");
+  }, function(){ toast("ما انضافت. حاول مرة ثانية."); }).then(function(){ $("aSubmit").disabled = false; });
+}
+$("addForm").addEventListener("submit", function(ev){ ev.preventDefault(); addHall(); });
+function renderReqs(){
+  var n = 0; state.halls.forEach(function(h){ if (h.enrich === "pending") n++; });
+  $("reqCount").textContent = n ? "(" + n + " تنتظر بياناتها)" : "";
 }
 
 /* ---------- hall profile (structured) ---------- */
@@ -1746,12 +1759,6 @@ render();
   db.doc("config/main").onSnapshot(function(s){
     state.config = Object.assign({}, DEFAULTS, (s.exists && s.data()) ? s.data() : {});
     renderConfig(); render();
-  }, function(){});
-  db.collection("requests").onSnapshot(function(snap){
-    var m = new Map();
-    snap.docs.forEach(function(d){ var v = d.data(); if (v) m.set(d.id, Object.assign({}, v)); });
-    state.reqs = m;
-    renderReqs();
   }, function(){});
   db.collection("votes").onSnapshot(function(snap){
     var m = new Map();
