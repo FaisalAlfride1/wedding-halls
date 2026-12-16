@@ -1193,15 +1193,28 @@ listEl.addEventListener("focusout", function(){
 
 /* ---------- add a hall: name or Google Maps link; Claude completes the rest (enrich: "pending") ---------- */
 function addMsg(t){ var m = $("addMsg"); m.textContent = t || ""; m.hidden = !t; }
+/* duplicate check: compare the core of the name without generic words like قاعة / قصر / للاحتفالات */
+var GENERIC = ["قاعه","قاعات","قصر","قصور","صاله","صالات","منتجع","استراحه","فندق","مركز","للاحتفالات","للحفلات","للمناسبات","للافراح","للاعراس","والمناسبات","والمؤتمرات","والحفلات","والافراح","والاحتفالات","احتفالات","حفلات","مناسبات","افراح","اعراس","مؤتمرات","الرياض","بالرياض","فرع","و"];
+function coreTokens(s){
+  return normAr(s).replace(/[()\[\]\-_.,،:؛"'«»]/g, " ").split(" ").map(function(w){
+    if (w.length > 4 && w.indexOf("ال") === 0) w = w.slice(2);
+    return w;
+  }).filter(function(w){ return w && !/^\d+$/.test(w) && GENERIC.indexOf(w) < 0 && GENERIC.indexOf("ال" + w) < 0; });
+}
+function sameHall(a, b){
+  var ta = coreTokens(a), tb = coreTokens(b);
+  if (!ta.length || !tb.length) return false;
+  var ca = ta.join(" "), cb = tb.join(" ");
+  if (ca === cb) return true;
+  var short = ta.length <= tb.length ? ta : tb, long = short === ta ? tb : ta;
+  return short.every(function(w){ return w.length >= 3 && long.indexOf(w) >= 0; });
+}
 function findDup(name, maps){
-  var n = normAr(name), hit = null;
+  var hit = null;
   state.halls.forEach(function(h){
     if (hit) return;
-    if (maps && h.maps && h.maps === maps) { hit = h; return; }
-    if (n && n.length >= 4){
-      var hn = normAr(h.name);
-      if (hn === n || (hn.indexOf(n) >= 0 && n.length >= 6) || (n.indexOf(hn) >= 0 && hn.length >= 6)) hit = h;
-    }
+    if (maps && h.maps && (h.maps === maps || h.input === maps)) { hit = h; return; }
+    if (name && (sameHall(name, h.name) || (h.input && sameHall(name, h.input)))) hit = h;
   });
   return hit;
 }
@@ -1215,7 +1228,11 @@ function addHall(){
   if (!maps && /http:\/\//.test(raw)){ addMsg("الرابط لازم يبدأ بـ https://"); return; }
   var name = raw.replace(maps, "").replace(/\s+/g, " ").trim();
   var dup = findDup(name, maps);
-  if (dup){ addMsg("موجودة أصلا في القائمة باسم «" + dup.name + "». ابحث عنها فوق."); return; }
+  if (dup){
+    addMsg("موجودة أصلا في القائمة باسم «" + dup.name + "»، فما أضفتها مرة ثانية. لو تقصد قاعة ثانية، اكتب اسمها كامل أو حط رابطها من قوقل ماب.");
+    $("q").value = dup.name; $("q").dispatchEvent(new Event("input"));
+    return;
+  }
   var note = $("aNote").value.trim().slice(0, 200);
   var doc = {
     name: name || "قاعة جديدة من رابط قوقل ماب", type: "", area: "", phone: "", maps: maps, info: "",
