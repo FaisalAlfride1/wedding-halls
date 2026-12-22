@@ -223,6 +223,7 @@ select{border:1px solid var(--line-strong);background:var(--surface);border-radi
 .title a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line-strong);text-decoration-thickness:2px;text-underline-offset:5px}
 .title a:hover{text-decoration-color:var(--accent)}
 .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.tag.rate{color:var(--text);font-weight:600}
 .tag{font-size:12px;font-weight:500;background:var(--bg);border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:0 10px}
 .statusrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .statusrow select{font-weight:700;font-size:13px}
@@ -500,6 +501,7 @@ table.cmp .cv{display:block;color:var(--muted);font-size:12px;margin-top:2px;ove
     <label class="sort" for="sort">الترتيب
       <select id="sort">
         <option value="fav">المفضلة أولا</option>
+        <option value="rating">الأعلى تقييما (قوقل ماب)</option>
         <option value="votes">الأكثر إعجابا</option>
         <option value="price">الأقل سعرا</option>
         <option value="new">الأحدث إضافة</option>
@@ -1001,9 +1003,11 @@ function patchCard(c, h){
   if (maps){ r.nameLink.href = maps; r.nameLink.textContent = name; r.nameLink.hidden = false; r.nameText.textContent = ""; }
   else { r.nameLink.hidden = true; r.nameLink.removeAttribute("href"); r.nameText.textContent = name; }
 
-  var tagKey = (h.type || "") + "|" + (h.area || "");
+  var rt = ratingOf(h);
+  var tagKey = (h.type || "") + "|" + (h.area || "") + "|" + (rt ? rt.r + "/" + rt.n : "");
   if (r.tags.dataset.k !== tagKey){
     r.tags.dataset.k = tagKey; r.tags.textContent = "";
+    if (rt){ var rtag = el("span","tag rate", "★ " + rt.r.toFixed(1) + (rt.n ? " (" + rt.n.toLocaleString("en-US") + ")" : "")); rtag.title = "تقييم قوقل ماب"; r.tags.appendChild(rtag); }
     if (h.type) r.tags.appendChild(el("span","tag", h.type));
     if (h.area) r.tags.appendChild(el("span","tag", h.area));
   }
@@ -1073,6 +1077,14 @@ function statusOk(h){
     default: return true;
   }
 }
+function ratingOf(h){
+  var r = typeof h.rating === "number" ? h.rating : NaN, n = typeof h.reviews === "number" ? h.reviews : 0;
+  if (!(r > 0)){
+    var m = String(h.info || "").match(/(\d(?:\.\d+)?)\s*من\s*([\d,]+)/);
+    if (m){ r = parseFloat(m[1]); n = parseInt(m[2].replace(/,/g, ""), 10) || 0; }
+  }
+  return (r > 0 && r <= 5) ? {r: r, n: n} : null;
+}
 function order(){
   var arr = Array.from(state.halls.entries());
   var price = function(h){ return typeof h.price === "number" ? h.price : Infinity; };
@@ -1083,6 +1095,7 @@ function order(){
   arr.sort(function(a, b){
     var x = a[1], y = b[1];
     if (state.sort === "price") return (price(x) - price(y)) || byName(a, b);
+    if (state.sort === "rating"){ var rx = ratingOf(x), ry = ratingOf(y); return ((ry ? ry.r : -1) - (rx ? rx.r : -1)) || ((ry ? ry.n : 0) - (rx ? rx.n : 0)) || (rank(x) - rank(y)) || (price(x) - price(y)) || byName(a, b); }
     if (state.sort === "votes") return (score[b[0]] - score[a[0]]) || ((y.fav ? 1 : 0) - (x.fav ? 1 : 0)) || (rank(x) - rank(y)) || (price(x) - price(y)) || byName(a, b);
     if (state.sort === "new") return String(y.added || "").localeCompare(String(x.added || "")) || byName(a, b);
     return ((y.fav ? 1 : 0) - (x.fav ? 1 : 0)) || (rank(x) - rank(y)) || (price(x) - price(y)) || byName(a, b);
