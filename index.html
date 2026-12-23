@@ -516,6 +516,12 @@ table.cmp .cv{display:block;color:var(--muted);font-size:12px;margin-top:2px;ove
     <button class="link" type="button" id="pClear" hidden>مسح</button>
   </div>
 
+  <div class="pricebar" role="group" aria-label="تصفية حسب رأيي">
+    <span class="plbl">رأيي:</span>
+    <div class="chips" id="ofilters"></div>
+    <button class="link" type="button" id="oClear" hidden>مسح</button>
+  </div>
+
   <div class="whoami" id="whoami" hidden><span id="whoText"></span><button class="link" type="button" id="whoChange">تغيير الاسم</button></div>
 
   <section class="list" id="list" aria-label="القاعات">
@@ -830,6 +836,17 @@ function myPick(hid){
   var v = state.me ? state.votes.get(state.me) : null;
   return (v && v.picks && (v.picks[hid] === 1 || v.picks[hid] === -1)) ? v.picks[hid] : 0;
 }
+/* my opinion across my devices: this device first, then any voter with the same typed name */
+function myOpinion(hid){
+  var p = myPick(hid);
+  if (p || !state.myName) return p;
+  var me = normAr(state.myName).trim();
+  state.votes.forEach(function(v, uid){
+    if (p || uid === state.me || !v || !v.picks || normAr(v.name).trim() !== me) return;
+    if (v.picks[hid] === 1 || v.picks[hid] === -1) p = v.picks[hid];
+  });
+  return p;
+}
 function nameOf(uid){ return uid === state.me ? "أنت" : ((state.votes.get(uid) || {}).name || "شخص"); }
 function castVote(hid, val){
   if (!state.db){ toast("الحفظ غير متاح الحين"); return; }
@@ -1064,7 +1081,12 @@ function priceOk(h){
   var ok = false; state.prices.forEach(function(k){ if (inRange(p, k)) ok = true; });
   return ok;
 }
-function visible(h){ return matchesQuery(h) && statusOk(h) && priceOk(h); }
+var OPINIONS = [["up","يعجبني",1],["down","ما يعجبني",-1]];
+function opinionOk(id){
+  if (!state.opinion) return true;
+  return myOpinion(id) === (state.opinion === "up" ? 1 : -1);
+}
+function visible(h, id){ return matchesQuery(h) && statusOk(h) && priceOk(h) && opinionOk(id); }
 function statusOk(h){
   var st = h.status || "new";
   switch (state.filter){
@@ -1115,7 +1137,7 @@ function render(){
   else {
     pendingOrder = false;
     arr.forEach(function(e){
-      var c = cards.get(e[0]), v = visible(e[1]);
+      var c = cards.get(e[0]), v = visible(e[1], e[0]);
       c.hidden = !v; if (v) shown++;
       listEl.appendChild(c);
     });
@@ -1124,7 +1146,7 @@ function render(){
   else if (!state.halls.size){ emptyEl.hidden = false; emptyEl.textContent = "ما فيه قاعات للحين. أضف قاعة من تحت."; }
   else if (!pendingOrder && !shown){
     emptyEl.hidden = false;
-    emptyEl.textContent = state.q ? ("ما لقيت قاعة باسم «" + state.qRaw + "»" + (state.filter !== "all" ? " في هذي التصفية." : ".")) : "ما فيه قاعات بهذي التصفية.";
+    emptyEl.textContent = state.q ? ("ما لقيت قاعة باسم «" + state.qRaw + "»" + (state.filter !== "all" ? " في هذي التصفية." : ".")) : (state.opinion ? "ما فيه قاعات بهذي التصفية. اضغط يعجبني أو ما يعجبني على بطاقة القاعة وتطلع لك هنا." : "ما فيه قاعات بهذي التصفية.");
   }
   else if (!pendingOrder){ emptyEl.hidden = true; }
   var nCmp = 0; state.halls.forEach(function(h){ if (isV2(h.details)) nCmp++; });
@@ -1140,6 +1162,7 @@ function render(){
   if (state.owner) renderCalc();
   renderReqs();
   if (state.prices) renderPriceChips();
+  renderOpinionChips();
   refreshNames();
 }
 function renderSummary(){
@@ -1218,6 +1241,27 @@ function renderPriceChips(){
   });
   Array.prototype.forEach.call($("pfilters").children, function(b){ b._n.textContent = String(counts[b.dataset.k] || 0); });
   $("pClear").hidden = !state.prices.size;
+}
+state.opinion = null;
+OPINIONS.forEach(function(o){
+  var b = el("button","chip"); b.type = "button"; b.dataset.k = o[0];
+  b.appendChild(el("span", null, o[1])); b._n = el("span","n"); b.appendChild(b._n);
+  b.setAttribute("aria-pressed","false");
+  b.addEventListener("click", function(){ state.opinion = state.opinion === o[0] ? null : o[0]; render(); });
+  $("ofilters").appendChild(b);
+});
+$("oClear").addEventListener("click", function(){ state.opinion = null; render(); });
+function renderOpinionChips(){
+  var n = {up:0, down:0};
+  state.halls.forEach(function(h, id){
+    if (!matchesQuery(h) || !statusOk(h) || !priceOk(h)) return;
+    var p = myOpinion(id); if (p === 1) n.up++; else if (p === -1) n.down++;
+  });
+  Array.prototype.forEach.call($("ofilters").children, function(b){
+    b._n.textContent = String(n[b.dataset.k]);
+    b.setAttribute("aria-pressed", state.opinion === b.dataset.k ? "true" : "false");
+  });
+  $("oClear").hidden = !state.opinion;
 }
 $("sort").addEventListener("change", function(){ state.sort = $("sort").value; render(); });
 listEl.addEventListener("focusout", function(){
