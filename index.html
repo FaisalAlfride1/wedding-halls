@@ -1081,10 +1081,17 @@ function priceOk(h){
   var ok = false; state.prices.forEach(function(k){ if (inRange(p, k)) ok = true; });
   return ok;
 }
-var OPINIONS = [["up","يعجبني",1],["down","ما يعجبني",-1]];
+var OPINIONS = [["up","يعجبني",1],["down","ما يعجبني",-1],["none","ما قررت",0]];
 function opinionOk(id){
   if (!state.opinion) return true;
+  if (state.opinion === "none") return undecided(id, state.halls.get(id));
   return myOpinion(id) === (state.opinion === "up" ? 1 : -1);
+}
+/* still to decide: no vote from me, and not already ruled out (unless the ruled-out filter is on) */
+function undecided(id, h){
+  var st = (h && h.status) || "new";
+  if ((st === "out" || st === "full") && state.filter !== "out") return false;
+  return myOpinion(id) === 0;
 }
 function visible(h, id){ return matchesQuery(h) && statusOk(h) && priceOk(h) && opinionOk(id); }
 function statusOk(h){
@@ -1146,7 +1153,7 @@ function render(){
   else if (!state.halls.size){ emptyEl.hidden = false; emptyEl.textContent = "ما فيه قاعات للحين. أضف قاعة من تحت."; }
   else if (!pendingOrder && !shown){
     emptyEl.hidden = false;
-    emptyEl.textContent = state.q ? ("ما لقيت قاعة باسم «" + state.qRaw + "»" + (state.filter !== "all" ? " في هذي التصفية." : ".")) : (state.opinion ? "ما فيه قاعات بهذي التصفية. اضغط يعجبني أو ما يعجبني على بطاقة القاعة وتطلع لك هنا." : "ما فيه قاعات بهذي التصفية.");
+    emptyEl.textContent = state.q ? ("ما لقيت قاعة باسم «" + state.qRaw + "»" + (state.filter !== "all" ? " في هذي التصفية." : ".")) : (state.opinion === "none" ? "ما بقى قاعات تنتظر رأيك بهذي التصفية." : state.opinion ? "ما فيه قاعات بهذي التصفية. اضغط يعجبني أو ما يعجبني على بطاقة القاعة وتطلع لك هنا." : "ما فيه قاعات بهذي التصفية.");
   }
   else if (!pendingOrder){ emptyEl.hidden = true; }
   var nCmp = 0; state.halls.forEach(function(h){ if (isV2(h.details)) nCmp++; });
@@ -1252,10 +1259,10 @@ OPINIONS.forEach(function(o){
 });
 $("oClear").addEventListener("click", function(){ state.opinion = null; render(); });
 function renderOpinionChips(){
-  var n = {up:0, down:0};
+  var n = {up:0, down:0, none:0};
   state.halls.forEach(function(h, id){
     if (!matchesQuery(h) || !statusOk(h) || !priceOk(h)) return;
-    var p = myOpinion(id); if (p === 1) n.up++; else if (p === -1) n.down++;
+    var p = myOpinion(id); if (p === 1) n.up++; else if (p === -1) n.down++; else if (undecided(id, h)) n.none++;
   });
   Array.prototype.forEach.call($("ofilters").children, function(b){
     b._n.textContent = String(n[b.dataset.k]);
