@@ -276,7 +276,7 @@ select{border:1px solid var(--line-strong);background:var(--surface);border-radi
 .vnames{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
 .vnames b{font-weight:700;color:var(--ink)}
 .vnames:empty{display:none}
-.whoami{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin:-4px 0 10px}
+.whoami{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin:12px 0 0}
 .whoami[hidden]{display:none}
 .iconbtn[hidden]{display:none}
 #nameForm .btn.primary{align-self:flex-start}
@@ -516,13 +516,18 @@ table.cmp .cv{display:block;color:var(--muted);font-size:12px;margin-top:2px;ove
     <button class="link" type="button" id="pClear" hidden>مسح</button>
   </div>
 
-  <div class="pricebar" role="group" aria-label="تصفية حسب رأيي">
-    <span class="plbl">رأيي:</span>
+  <div class="whoami" id="whoami" hidden><span id="whoText"></span><span class="chips" id="whoPick" hidden></span><button class="link" type="button" id="whoChange">تغيير الاسم</button></div>
+
+  <div class="pricebar" id="voterBar" role="group" aria-label="مين صوّت" hidden>
+    <span class="plbl">مين صوّت:</span>
+    <div class="chips" id="voters"></div>
+  </div>
+
+  <div class="pricebar" role="group" aria-label="تصفية حسب الرأي">
+    <span class="plbl" id="opLbl">رأيي:</span>
     <div class="chips" id="ofilters"></div>
     <button class="link" type="button" id="oClear" hidden>مسح</button>
   </div>
-
-  <div class="whoami" id="whoami" hidden><span id="whoText"></span><button class="link" type="button" id="whoChange">تغيير الاسم</button></div>
 
   <section class="list" id="list" aria-label="القاعات">
     <div class="empty" id="empty">جاري تحميل القاعات...</div>
@@ -573,7 +578,7 @@ table.cmp .cv{display:block;color:var(--muted);font-size:12px;margin-top:2px;ove
 <dialog class="prof" id="nameDlg" aria-labelledby="nameTitle">
   <form class="profin msg" id="nameForm" method="dialog" autocomplete="off">
     <div class="profhead"><h2 id="nameTitle">وش اسمك؟</h2><button class="btn ghost" type="button" id="nameClose">إغلاق</button></div>
-    <p class="msghint">اسمك يظهر جنب رأيك في كل قاعة عشان العائلة تعرف مين صوّت. تكتبه مرة وحدة على هذا الجوال.</p>
+    <p class="msghint">اسمك يظهر جنب رأيك في كل قاعة عشان العائلة تعرف مين صوّت. اكتب نفس الاسم على الجوال والكمبيوتر عشان تطلع أصواتك نفسها في الاثنين.</p>
     <label class="f" for="nameInput"><span>الاسم</span><input id="nameInput" type="text" maxlength="30" required placeholder="مثلا: أم فيصل"></label>
     <button class="btn primary" type="submit" id="nameSave">حفظ</button>
   </form>
@@ -664,7 +669,7 @@ var DEFAULTS = {
 };
 
 var state = { calc:defaultCalc(), db:null, halls:new Map(), config:Object.assign({}, DEFAULTS), filter:"all", sort:"fav", loaded:false,
-  owner:false, budget:null, user:null, me:null, votes:new Map(), names:{}, ownerKey:null, myName:"", q:"", qRaw:"", qTokens:[], reqs:new Map() };
+  owner:false, budget:null, user:null, me:null, votes:new Map(), people:new Map(), votesLoaded:false, who:null, names:{}, ownerKey:null, myName:"", q:"", qRaw:"", qTokens:[], reqs:new Map() };
 /* Arabic-friendly matching: أ/إ/آ = ا, ة = ه, ى = ي, no diacritics */
 function normAr(s){
   return String(s || "").toLowerCase()
@@ -824,40 +829,91 @@ function saveBudget(v){
 /* ---------- family votes: votes/<user id> = {picks:{hallId: 1 | -1}} ---------- */
 var UP_D = "M7 11v9H4v-9h3zm0 0l4-7a2 2 0 0 1 2 2v3h5a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 16.8 20H7";
 var DOWN_D = "M7 13V4H4v9h3zm0 0l4 7a2 2 0 0 0 2-2v-3h5a2 2 0 0 0 2-2.3l-1.2-7A2 2 0 0 0 16.8 4H7";
+/* a person = a typed name. The same name on another phone or computer is the same person. */
+function nameKey(n){ return normAr(n).replace(/\s+/g, " ").trim(); }
+function meKey(){ return state.myName ? nameKey(state.myName) : ""; }
+function castCount(v){ var c = 0, p = (v && v.picks) || {}; Object.keys(p).forEach(function(k){ if (p[k] === 1 || p[k] === -1) c++; }); return c; }
+/* the record that holds a person's votes: the fullest one with that name */
+function mainRecord(key){
+  var best = null, n = -1;
+  state.votes.forEach(function(v, uid){
+    if (!v || nameKey(v.name) !== key) return;
+    var c = castCount(v);
+    if (c > n || (c === n && uid < best)){ best = uid; n = c; }
+  });
+  return best;
+}
+function buildPeople(){
+  var m = new Map();
+  state.votes.forEach(function(v){
+    var k = v && nameKey(v.name); if (!k || m.has(k)) return;
+    var main = mainRecord(k), picks = {};
+    state.votes.forEach(function(o, uid){ if (uid !== main && nameKey(o.name) === k) Object.assign(picks, o.picks || {}); });
+    Object.assign(picks, state.votes.get(main).picks || {});
+    m.set(k, {name: state.votes.get(main).name, picks: picks});
+  });
+  var me = meKey();
+  if (me && !m.has(me)) m.set(me, {name: state.myName, picks: {}});
+  state.people = m;
+}
+function pickOf(key, hid){ var q = key && state.people.get(key), v = q ? q.picks[hid] : 0; return (v === 1 || v === -1) ? v : 0; }
 function tally(hid){
-  var up = [], down = [];
-  state.votes.forEach(function(v, uid){
-    var p = v && v.picks ? v.picks[hid] : null;
-    if (p === 1) up.push(uid); else if (p === -1) down.push(uid);
+  var up = [], down = [], none = [];
+  state.people.forEach(function(q, k){
+    var v = pickOf(k, hid);
+    if (v === 1) up.push(k); else if (v === -1) down.push(k); else if (castCount(q) || k === meKey()) none.push(k);
   });
-  return {up: up, down: down};
+  return {up: up, down: down, none: none};
 }
-function myPick(hid){
-  var v = state.me ? state.votes.get(state.me) : null;
-  return (v && v.picks && (v.picks[hid] === 1 || v.picks[hid] === -1)) ? v.picks[hid] : 0;
+function myPick(hid){ return pickOf(meKey(), hid); }
+function opinionOf(hid){ return pickOf(state.who || meKey(), hid); }
+function nameOf(key){ return key === meKey() ? "أنت" : ((state.people.get(key) || {}).name || "شخص"); }
+/* point this device at the record that already holds this name's votes, and move over anything it had */
+function adoptRecord(){
+  var key = meKey();
+  if (!key || !state.votesLoaded || !state.db) return;
+  var main = mainRecord(key), cur = state.votes.get(state.me);
+  if (!main && cur && castCount(cur)){ /* renamed from another device */
+    state.myName = cur.name; try { localStorage.setItem("halls-voter-name", cur.name); } catch(e){}
+    return;
+  }
+  if (!main || main === state.me) return;
+  var old = state.me, own = state.votes.get(old), into = state.votes.get(main), move = {};
+  if (own && nameKey(own.name) === key){
+    Object.keys(own.picks || {}).forEach(function(k){ if (!(k in into.picks)) move[k] = own.picks[k]; });
+    own.picks = {};
+    enqueue("votes/" + main, function(){
+      var go = Object.keys(move).length ? state.db.doc("votes/" + main).set({name: into.name, picks: move}, {merge: true}) : Promise.resolve();
+      return go.then(function(){ return state.db.doc("votes/" + old).set({name: into.name, picks: {}}); });
+    });
+    Object.assign(into.picks, move);
+  }
+  state.me = main;
+  try { localStorage.setItem("halls-voter-id", main); } catch(e){}
 }
-/* my opinion across my devices: this device first, then any voter with the same typed name */
-function myOpinion(hid){
-  var p = myPick(hid);
-  if (p || !state.myName) return p;
-  var me = normAr(state.myName).trim();
-  state.votes.forEach(function(v, uid){
-    if (p || uid === state.me || !v || !v.picks || normAr(v.name).trim() !== me) return;
-    if (v.picks[hid] === 1 || v.picks[hid] === -1) p = v.picks[hid];
-  });
-  return p;
+function setMyName(n){
+  var key = nameKey(n), same = key === meKey(), mine = state.votes.get(state.me);
+  state.myName = n; state.who = null;
+  try { localStorage.setItem("halls-voter-name", n); } catch(e){}
+  if (!same && mine && nameKey(mine.name) !== key){
+    if (mainRecord(key)){ state.me = randId(24); try { localStorage.setItem("halls-voter-id", state.me); } catch(e){} }
+    else if (state.db){
+      mine.name = n; var path = "votes/" + state.me;
+      enqueue(path, function(){ return state.db.doc(path).set({name: n}, {merge: true}); });
+    }
+  }
+  adoptRecord();
 }
-function nameOf(uid){ return uid === state.me ? "أنت" : ((state.votes.get(uid) || {}).name || "شخص"); }
 function castVote(hid, val){
-  if (!state.db){ toast("الحفظ غير متاح الحين"); return; }
+  if (!state.db || !state.votesLoaded){ toast("الحفظ غير متاح الحين"); return; }
   if (!state.myName){ askName(function(){ castVote(hid, val); }); return; }
-  var mine = state.votes.get(state.me) || {};
-  var picks = Object.assign({}, mine.picks || {});
-  if (picks[hid] === val) delete picks[hid]; else picks[hid] = val;
-  state.votes.set(state.me, {name: state.myName, picks: picks});
+  var nv = myPick(hid) === val ? 0 : val;
+  var mine = state.votes.get(state.me) || {name: state.myName, picks: {}};
+  mine.name = state.myName; mine.picks[hid] = nv;
+  state.votes.set(state.me, mine);
   render();
-  var path = "votes/" + state.me, body = {name: state.myName, picks: picks};
-  enqueue(path, function(){ return state.db.doc(path).set(body); });
+  var path = "votes/" + state.me, one = {}; one[hid] = nv;
+  enqueue(path, function(){ return state.db.doc(path).set({name: state.myName, picks: one}, {merge: true}); });
 }
 function refreshNames(){}
 function voteNamesLine(label, ids){
@@ -1064,11 +1120,12 @@ function patchCard(c, h){
   r.down.setAttribute("aria-pressed", mp === -1 ? "true" : "false");
   r.up._n.textContent = t.up.length ? String(t.up.length) : "";
   r.down._n.textContent = t.down.length ? String(t.down.length) : "";
-  r.up.disabled = r.down.disabled = !(state.db && state.me);
+  r.up.disabled = r.down.disabled = !(state.db && state.me && state.votesLoaded);
 
   r.vnames.textContent = "";
   if (t.up.length) r.vnames.appendChild(voteNamesLine("أعجبت", t.up));
   if (t.down.length) r.vnames.appendChild(voteNamesLine("ما أعجبت", t.down));
+  if (t.none.length && state.votesLoaded) r.vnames.appendChild(voteNamesLine("ما صوّت", t.none));
 }
 
 /* ---------- list ---------- */
@@ -1085,13 +1142,13 @@ var OPINIONS = [["up","يعجبني",1],["down","ما يعجبني",-1],["none",
 function opinionOk(id){
   if (!state.opinion) return true;
   if (state.opinion === "none") return undecided(id, state.halls.get(id));
-  return myOpinion(id) === (state.opinion === "up" ? 1 : -1);
+  return opinionOf(id) === (state.opinion === "up" ? 1 : -1);
 }
 /* still to decide: no vote from me, and not already ruled out (unless the ruled-out filter is on) */
 function undecided(id, h){
   var st = (h && h.status) || "new";
   if ((st === "out" || st === "full") && state.filter !== "out") return false;
-  return myOpinion(id) === 0;
+  return opinionOf(id) === 0;
 }
 function visible(h, id){ return matchesQuery(h) && statusOk(h) && priceOk(h) && opinionOk(id); }
 function statusOk(h){
@@ -1132,6 +1189,7 @@ function order(){
   return arr;
 }
 function render(){
+  buildPeople();
   renderSummary();
   cards.forEach(function(c, id){ if (!state.halls.has(id)){ c.remove(); cards.delete(id); } });
   var arr = order(), shown = 0;
@@ -1161,8 +1219,7 @@ function render(){
   $("cmpBtn").textContent = "قارن القاعات (" + nCmp + ")";
   $("budgetTile").hidden = !state.owner;
   $("msgBtn").hidden = !state.owner;
-  $("whoami").hidden = !state.myName;
-  $("whoText").textContent = state.myName ? "تصوّت باسم: " + state.myName : "";
+  renderWho();
   $("calcPanel").hidden = !state.owner;
   $("qSuggestWrap").hidden = !(state.loaded && state.q && !pendingOrder && !shown);
   if (!$("qSuggestWrap").hidden) $("qSuggest").textContent = "أضف «" + state.qRaw + "» كقاعة جديدة";
@@ -1258,11 +1315,40 @@ OPINIONS.forEach(function(o){
   $("ofilters").appendChild(b);
 });
 $("oClear").addEventListener("click", function(){ state.opinion = null; render(); });
+function personLeft(key){ var n = 0; state.halls.forEach(function(h, id){ var st = h.status || "new"; if (st !== "out" && st !== "full" && !pickOf(key, id)) n++; }); return n; }
+function renderWho(){
+  var me = meKey(), list = [];
+  state.people.forEach(function(q, k){ var c = 0; state.halls.forEach(function(h, id){ if (pickOf(k, id)) c++; }); if (c || k === me) list.push([k, q.name, c]); });
+  list.sort(function(a, b){ return (b[0] === me ? 1 : 0) - (a[0] === me ? 1 : 0) || b[2] - a[2]; });
+  if (state.who && !list.some(function(x){ return x[0] === state.who; })) state.who = null;
+  $("whoami").hidden = !(state.myName || (state.votesLoaded && state.loaded));
+  $("whoText").textContent = state.myName ? "تصوّت باسم: " + state.myName : "مين أنت؟ اختر اسمك عشان تطلع أصواتك هنا:";
+  $("whoChange").textContent = state.myName ? "تغيير الاسم" : "اسم جديد";
+  var pick = $("whoPick"); pick.hidden = !!state.myName; pick.textContent = "";
+  if (!state.myName) list.forEach(function(x){
+    var b = el("button","chip", x[1]); b.type = "button";
+    b.addEventListener("click", function(){ setMyName(x[1]); render(); });
+    pick.appendChild(b);
+  });
+  var box = $("voters"), cur = state.who || me; box.textContent = "";
+  $("voterBar").hidden = !(state.votesLoaded && state.loaded && list.length);
+  list.forEach(function(x){
+    var b = el("button","chip"); b.type = "button"; b.dataset.k = x[0];
+    b.setAttribute("aria-pressed", x[0] === cur ? "true" : "false");
+    b.appendChild(el("span", null, x[1] + (x[0] === me ? " (أنت)" : "") + ": صوّت " + x[2] + "، باقي " + personLeft(x[0])));
+    b.addEventListener("click", function(){ state.who = x[0] === me ? null : x[0]; render(); });
+    box.appendChild(b);
+  });
+  var other = state.who && state.who !== me;
+  $("opLbl").textContent = other ? "رأي " + state.people.get(state.who).name + ":" : "رأيي:";
+  var lb = other ? {up: "أعجبت", down: "ما أعجبت", none: "ما صوّت"} : {up: "يعجبني", down: "ما يعجبني", none: "ما قررت"};
+  Array.prototype.forEach.call($("ofilters").children, function(b){ b.firstChild.textContent = lb[b.dataset.k]; });
+}
 function renderOpinionChips(){
   var n = {up:0, down:0, none:0};
   state.halls.forEach(function(h, id){
     if (!matchesQuery(h) || !statusOk(h) || !priceOk(h)) return;
-    var p = myOpinion(id); if (p === 1) n.up++; else if (p === -1) n.down++; else if (undecided(id, h)) n.none++;
+    var p = opinionOf(id); if (p === 1) n.up++; else if (p === -1) n.down++; else if (undecided(id, h)) n.none++;
   });
   Array.prototype.forEach.call($("ofilters").children, function(b){
     b._n.textContent = String(n[b.dataset.k]);
@@ -1659,15 +1745,8 @@ $("nameForm").addEventListener("submit", function(ev){
   ev.preventDefault();
   var n = $("nameInput").value.trim().slice(0, 30);
   if (!n) return;
-  state.myName = n;
-  try { localStorage.setItem("halls-voter-name", n); } catch(e){}
+  setMyName(n);
   closeDlg($("nameDlg"));
-  var mine = state.votes.get(state.me);
-  if (mine && state.db){
-    mine.name = n;
-    var path = "votes/" + state.me, body = {name: n, picks: Object.assign({}, mine.picks || {})};
-    enqueue(path, function(){ return state.db.doc(path).set(body); });
-  }
   render();
   var f = nameAfter; nameAfter = null; if (f) f();
 });
@@ -1896,7 +1975,8 @@ render();
   db.collection("votes").onSnapshot(function(snap){
     var m = new Map();
     snap.docs.forEach(function(d){ var v = d.data(); if (v) m.set(d.id, {name: String(v.name || ""), picks: Object.assign({}, v.picks || {})}); });
-    state.votes = m;
+    state.votes = m; state.votesLoaded = true;
+    adoptRecord();
     render();
   }, function(){});
   render();
