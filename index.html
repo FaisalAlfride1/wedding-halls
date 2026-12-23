@@ -223,7 +223,8 @@ select{border:1px solid var(--line-strong);background:var(--surface);border-radi
 .title a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line-strong);text-decoration-thickness:2px;text-underline-offset:5px}
 .title a:hover{text-decoration-color:var(--accent)}
 .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
-.tag.rate{color:var(--text);font-weight:600}
+.tag.hotel{background:var(--accent-soft);color:var(--accent-soft-ink);border-color:var(--accent-soft);font-weight:700}
+.tag.rate{color:var(--ink);font-weight:600}
 .tag{font-size:12px;font-weight:500;background:var(--bg);border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:0 10px}
 .statusrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .statusrow select{font-weight:700;font-size:13px}
@@ -508,6 +509,12 @@ table.cmp .cv{display:block;color:var(--muted);font-size:12px;margin-top:2px;ove
       </select>
     </label>
     </div>
+  </div>
+
+  <div class="pricebar" role="group" aria-label="تصفية بالنوع">
+    <span class="plbl">النوع:</span>
+    <div class="chips" id="kfilters"></div>
+    <button class="link" type="button" id="kClear" hidden>مسح</button>
   </div>
 
   <div class="pricebar" role="group" aria-label="تصفية بالسعر">
@@ -1081,7 +1088,8 @@ function patchCard(c, h){
   if (r.tags.dataset.k !== tagKey){
     r.tags.dataset.k = tagKey; r.tags.textContent = "";
     if (rt){ var rtag = el("span","tag rate", "★ " + rt.r.toFixed(1) + (rt.n ? " (" + rt.n.toLocaleString("en-US") + ")" : "")); rtag.title = "تقييم قوقل ماب"; r.tags.appendChild(rtag); }
-    if (h.type) r.tags.appendChild(el("span","tag", h.type));
+    if (isHotel(h)) r.tags.appendChild(el("span","tag hotel","فندق"));
+    else if (h.type) r.tags.appendChild(el("span","tag", h.type));
     if (h.area) r.tags.appendChild(el("span","tag", h.area));
   }
 
@@ -1150,7 +1158,10 @@ function undecided(id, h){
   if ((st === "out" || st === "full") && state.filter !== "out") return false;
   return opinionOf(id) === 0;
 }
-function visible(h, id){ return matchesQuery(h) && statusOk(h) && priceOk(h) && opinionOk(id); }
+function isHotel(h){ return /فندق/.test(String((h && h.type) || "")); }
+var KINDS = [["hotel","فنادق"],["hall","قاعات وقصور"]];
+function kindOk(h){ return !state.kind || (state.kind === "hotel") === isHotel(h); }
+function visible(h, id){ return matchesQuery(h) && statusOk(h) && kindOk(h) && priceOk(h) && opinionOk(id); }
 function statusOk(h){
   var st = h.status || "new";
   switch (state.filter){
@@ -1227,6 +1238,7 @@ function render(){
   renderReqs();
   if (state.prices) renderPriceChips();
   renderOpinionChips();
+  renderKindChips();
   refreshNames();
 }
 function renderSummary(){
@@ -1299,12 +1311,26 @@ $("pClear").addEventListener("click", function(){
 function renderPriceChips(){
   var counts = {};
   state.halls.forEach(function(h){
-    if (!matchesQuery(h) || !statusOk(h)) return;
+    if (!matchesQuery(h) || !statusOk(h) || !kindOk(h)) return;
     var p = hallPrice(h); if (p === null) return;
     PRICES.forEach(function(r){ if (p >= r[2] && p <= r[3]) counts[r[0]] = (counts[r[0]] || 0) + 1; });
   });
   Array.prototype.forEach.call($("pfilters").children, function(b){ b._n.textContent = String(counts[b.dataset.k] || 0); });
   $("pClear").hidden = !state.prices.size;
+}
+state.kind = null;
+KINDS.forEach(function(o){
+  var b = el("button","chip"); b.type = "button"; b.dataset.k = o[0]; b.setAttribute("aria-pressed","false");
+  b.appendChild(el("span", null, o[1])); b._n = el("span","n"); b.appendChild(b._n);
+  b.addEventListener("click", function(){ state.kind = state.kind === o[0] ? null : o[0]; render(); });
+  $("kfilters").appendChild(b);
+});
+$("kClear").addEventListener("click", function(){ state.kind = null; render(); });
+function renderKindChips(){
+  var n = {hotel:0, hall:0};
+  state.halls.forEach(function(h, id){ if (matchesQuery(h) && statusOk(h) && priceOk(h) && opinionOk(id)) n[isHotel(h) ? "hotel" : "hall"]++; });
+  Array.prototype.forEach.call($("kfilters").children, function(b){ b._n.textContent = String(n[b.dataset.k]); b.setAttribute("aria-pressed", state.kind === b.dataset.k ? "true" : "false"); });
+  $("kClear").hidden = !state.kind;
 }
 state.opinion = null;
 OPINIONS.forEach(function(o){
@@ -1347,7 +1373,7 @@ function renderWho(){
 function renderOpinionChips(){
   var n = {up:0, down:0, none:0};
   state.halls.forEach(function(h, id){
-    if (!matchesQuery(h) || !statusOk(h) || !priceOk(h)) return;
+    if (!matchesQuery(h) || !statusOk(h) || !kindOk(h) || !priceOk(h)) return;
     var p = opinionOf(id); if (p === 1) n.up++; else if (p === -1) n.down++; else if (undecided(id, h)) n.none++;
   });
   Array.prototype.forEach.call($("ofilters").children, function(b){
