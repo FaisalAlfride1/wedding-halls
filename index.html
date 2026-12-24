@@ -662,7 +662,7 @@ var INC = [
 var FILTERS = [
   ["all","الكل"],
   ["fav","المفضلة"],
-  ["avail","متاحة"],
+  ["avail","متاحة"], ["visit","للزيارة"],
   ["sent","بانتظار الرد"],
   ["new","لم أتواصل"],
   ["out","مستبعدة وغير متاحة"],
@@ -1167,6 +1167,7 @@ function statusOk(h){
   switch (state.filter){
     case "fav": return !!h.fav;
     case "avail": return st === "avail" || st === "visit" || st === "booked";
+    case "visit": return st === "visit";
     case "sent": return st === "sent";
     case "new": return st === "new";
     case "out": return st === "out" || st === "full";
