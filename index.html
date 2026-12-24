@@ -965,7 +965,7 @@ var REP_V = {good:"سمعتها كويسة", mixed:"سمعتها كويسة مع
 function repWanted(id){ return pickOf(nameKey("فيصل"), id) === 1; }
 function paintRep(b, id, h){
   var has = !!(h.rep && REP_V[h.rep.verdict]);
-  b.hidden = !repWanted(id);
+  b.hidden = !(has || repWanted(id)); /* also when he asked for one hall by name */
   b.className = "repbtn " + (has ? h.rep.verdict : "wait");
   b.title = has ? "سمعتها في قوقل ماب: " + REP_V[h.rep.verdict] : "سمعتها في قوقل ماب: لسا ما انقرت المراجعات";
   b.setAttribute("aria-label", b.title);
