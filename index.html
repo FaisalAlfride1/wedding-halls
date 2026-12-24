@@ -328,6 +328,37 @@ select{border:1px solid var(--line-strong);background:var(--surface);border-radi
 .budgetline.ok{color:var(--ok-ink)}
 .btn[hidden]{display:none}
 
+/* where the money goes: donut beside the calculator on wide screens, under the total on a phone */
+.calcgrid{--pie-hall:#257de0;--pie-decor:#f47230;--pie-sheep:#00b894;--pie-band:#f2a600;--pie-taqaqa:#ee7fac;--pie-photo:#008a17;--pie-sweets:#6a4ce2;--pie-other:#8A8178;display:grid;gap:20px}
+:root[data-theme="dark"] .calcgrid{--pie-hall:#338ced;--pie-decor:#e76624;--pie-sheep:#00a888;--pie-band:#d28e05;--pie-taqaqa:#e24d8b;--pie-photo:#0aac23;--pie-sweets:#9887ef;--pie-other:#8F857A}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .calcgrid{--pie-hall:#338ced;--pie-decor:#e76624;--pie-sheep:#00a888;--pie-band:#d28e05;--pie-taqaqa:#e24d8b;--pie-photo:#0aac23;--pie-sweets:#9887ef;--pie-other:#8F857A}}
+.calcmain{display:flex;flex-direction:column;gap:14px;min-width:0}
+.calcpie{display:flex;flex-direction:column;gap:12px;min-width:0;border-top:1px solid var(--line);padding-top:16px}
+.calcpie h3{font-size:16px;font-weight:700;margin:0}
+.piebox{position:relative;width:min(240px,72vw);aspect-ratio:1;margin:0 auto}
+.piebox svg{width:100%;height:100%;display:block}
+.piebox circle{fill:none;stroke-width:26;transition:opacity .15s}
+.piebox circle.seg{cursor:pointer}
+.calcpie.picked .seg:not(.on){opacity:.28}
+.piemid{position:absolute;inset:24%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;line-height:1.35}
+.piemid span{font-size:13px;color:var(--muted)}
+.piemid b{font-family:var(--font-mono);font-weight:500;font-size:21px;direction:ltr;unicode-bidi:isolate}
+.pielist{list-style:none;margin:0;padding:0}
+.pielist li+li{border-top:1px solid var(--line)}
+.pielist button{display:grid;grid-template-columns:14px minmax(0,1fr) auto 52px;gap:10px;align-items:center;width:100%;min-height:44px;padding:4px 6px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:14px;text-align:start;cursor:pointer}
+.pielist button:hover,.pielist button[aria-pressed="true"]{background:var(--bg)}
+.pielist i{width:12px;height:12px;border-radius:4px}
+.pielist small{display:block;color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
+.pielist .amt,.pielist .pct{font-family:var(--font-mono);font-weight:500;direction:ltr;text-align:right}
+.pielist .pct{color:var(--muted)}
+.piehint{margin:0;color:var(--muted);font-size:14px}
+.calcpie [hidden]{display:none}
+@media (min-width:900px){
+  .calcgrid{grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:32px;align-items:start}
+  .calcpie{position:sticky;top:16px;border-top:0;padding-top:4px;border-inline-start:1px solid var(--line);padding-inline-start:28px}
+}
+@media (prefers-reduced-motion: reduce){.piebox circle{transition:none}}
+
 /* hall profile */
 dialog.prof{border:1px solid var(--line-strong);border-radius:var(--radius-lg);background:var(--surface);color:var(--ink);padding:0;width:min(680px,calc(100% - 24px));max-height:86vh}
 dialog.prof::backdrop{background:rgba(20,16,12,.55)}
@@ -449,7 +480,7 @@ table.cmp .cv{display:block;color:var(--muted);font-size:12px;margin-top:2px;ove
 
   <details class="panel calc" id="calcPanel" hidden>
     <summary>حاسبة التكاليف <span class="sumtotal" id="calcSum"></span></summary>
-    <div class="body">
+    <div class="body"><div class="calcgrid"><div class="calcmain">
       <div class="rows">
         <div class="crow hall">
           <div>
@@ -484,7 +515,14 @@ table.cmp .cv{display:block;color:var(--muted);font-size:12px;margin-top:2px;ove
       </div>
       <div class="total"><span>الإجمالي (ريال)</span><b id="cTotal">0</b></div>
       <div class="budgetline" id="cBudget"></div>
-    </div>
+      </div>
+      <aside class="calcpie" id="cPie" aria-labelledby="cPieT">
+        <h3 id="cPieT">وين تروح الفلوس</h3>
+        <p class="piehint" id="cPieHint">اختر قاعة أو اكتب أول مبلغ، ويطلع لك التوزيع هنا.</p>
+        <div class="piebox" id="cPieBox" hidden><div class="piemid" aria-live="polite"><span id="cPieName"></span><b id="cPieAmt"></b><span id="cPiePct"></span></div></div>
+        <ul class="pielist" id="cPieList"></ul>
+      </aside>
+    </div></div>
   </details>
 
   <details class="panel">
@@ -1966,12 +2004,73 @@ function renderCalc(){
 
   var total = n0(hallCost) + exSum + n0(c.items.band) + n0(c.items.photo) + sheep + n0(c.items.taqaqa) + n0(c.items.sweets) + n0(c.items.decor) + oSum;
   $("cTotal").textContent = fmtMoney(total) || "0";
+  renderPie([
+    {k:"hall", t:"القاعة", v:n0(hallCost) + exSum, s:h ? (h.name || "") : ""},
+    {k:"decor", t:"تنسيق", v:n0(c.items.decor)},
+    {k:"sheep", t:"ذبايح", v:sheep, s:sheep ? c.items.sheepCount + " × " + fmtMoney(c.items.sheepPrice) : ""},
+    {k:"band", t:"فرقة للرجال", v:n0(c.items.band)},
+    {k:"taqaqa", t:"طقاقة للنساء", v:n0(c.items.taqaqa)},
+    {k:"photo", t:"مصور", v:n0(c.items.photo)},
+    {k:"sweets", t:"حلويات وموالح", v:n0(c.items.sweets)},
+    {k:"other", t:"أخرى", v:oSum, s:c.others.filter(function(o){ return n0(o.amount) > 0 && o.label; }).map(function(o){ return o.label; }).join("، ")}
+  ]);
   $("calcSum").textContent = total ? fmtMoney(total) + " SAR" : "";
   var b = state.budget, bl = $("cBudget");
   if (typeof b === "number" && b > 0 && total){
     if (total > b){ bl.className = "budgetline over"; bl.textContent = "فوق سقف الميزانية بـ " + fmtMoney(total - b) + " ريال"; }
     else { bl.className = "budgetline ok"; bl.textContent = "ضمن السقف، والباقي " + fmtMoney(b - total) + " ريال"; }
   } else { bl.className = "budgetline"; bl.textContent = (typeof b === "number" && b > 0) ? "" : "حدد سقف الميزانية فوق عشان تشوف الفرق."; }
+}
+/* the donut: each item keeps its own color whatever its size; the list under it is the legend and the table */
+var piePick = "", pieSig = "";
+function pctText(v, total){ var p = v / total * 100; return p < 1 ? "<1%" : Math.round(p) + "%"; }
+function renderPie(rows){
+  rows = rows.filter(function(r){ return r.v > 0; });
+  var total = rows.reduce(function(a, r){ return a + r.v; }, 0), b = state.budget;
+  var sig = JSON.stringify([rows, b]);
+  if (sig === pieSig) return;
+  pieSig = sig;
+  if (!rows.some(function(r){ return r.k === piePick; })) piePick = "";
+  $("cPieHint").hidden = total > 0; $("cPieBox").hidden = !total;
+  rows.sort(function(x, y){ return (x.k === "other") - (y.k === "other") || y.v - x.v; });
+  var NS = "http://www.w3.org/2000/svg", box = $("cPieBox"), old = box.querySelector("svg"), list = $("cPieList");
+  if (old) box.removeChild(old);
+  list.textContent = "";
+  if (!total) return;
+  var s = document.createElementNS(NS, "svg"), R = 86, C = 2 * Math.PI * R, at = 0, gap = rows.length > 1 ? 2.5 : 0;
+  s.setAttribute("viewBox", "0 0 200 200"); s.setAttribute("role", "img");
+  s.setAttribute("aria-label", "توزيع التكاليف: " + rows.map(function(r){ return r.t + " " + pctText(r.v, total); }).join("، "));
+  rows.forEach(function(r){
+    var len = r.v / total * C, seg = document.createElementNS(NS, "circle");
+    seg.setAttribute("cx", 100); seg.setAttribute("cy", 100); seg.setAttribute("r", R); seg.setAttribute("class", "seg");
+    seg.setAttribute("transform", "rotate(-90 100 100)");
+    seg.setAttribute("stroke-dasharray", Math.max(len - gap, 1) + " " + C);
+    seg.setAttribute("stroke-dashoffset", String(-at));
+    seg.style.stroke = "var(--pie-" + r.k + ")"; seg.dataset.k = r.k;
+    s.appendChild(seg); at += len;
+
+    var li = el("li"), btn = el("button"), dot = el("i"), nm = el("span", null, r.t);
+    btn.type = "button"; btn.dataset.k = r.k; dot.style.background = "var(--pie-" + r.k + ")";
+    if (r.s) nm.appendChild(el("small", null, r.s));
+    btn.appendChild(dot); btn.appendChild(nm); btn.appendChild(el("span","amt", fmtMoney(r.v))); btn.appendChild(el("span","pct", pctText(r.v, total)));
+    li.appendChild(btn); list.appendChild(li);
+    [seg, btn].forEach(function(n){
+      n.addEventListener("click", function(){ piePick = piePick === r.k ? "" : r.k; show(piePick); });
+      n.addEventListener("mouseenter", function(){ show(r.k); });
+      n.addEventListener("mouseleave", function(){ show(piePick); });
+    });
+  });
+  box.insertBefore(s, box.firstChild);
+  function show(k){
+    var r = rows.filter(function(x){ return x.k === k; })[0];
+    $("cPie").classList.toggle("picked", !!r);
+    Array.prototype.forEach.call(s.children, function(n){ n.classList.toggle("on", n.dataset.k === k); });
+    Array.prototype.forEach.call(list.querySelectorAll("button"), function(n){ n.setAttribute("aria-pressed", n.dataset.k === k ? "true" : "false"); });
+    $("cPieName").textContent = r ? r.t : "الإجمالي";
+    $("cPieAmt").textContent = fmtMoney(r ? r.v : total);
+    $("cPiePct").textContent = r ? pctText(r.v, total) + " من التكاليف" : ((typeof b === "number" && b > 0) ? Math.round(total / b * 100) + "% من الميزانية" : "ريال");
+  }
+  show(piePick);
 }
 function collectCalc(){
   var c = normCalc(JSON.parse(JSON.stringify(state.calc)));
