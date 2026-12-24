@@ -223,6 +223,24 @@ select{border:1px solid var(--line-strong);background:var(--surface);border-radi
 .title a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line-strong);text-decoration-thickness:2px;text-underline-offset:5px}
 .title a:hover{text-decoration-color:var(--accent)}
 .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.title h3 .repbtn{margin-inline-start:8px}
+.repbtn{position:relative;display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface);color:var(--muted);cursor:pointer;vertical-align:middle}
+.repbtn::before{content:"";position:absolute;inset:-5px}
+.repbtn[hidden]{display:none}
+.repbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.repbtn.good{color:var(--ok-ink);background:var(--ok-soft);border-color:var(--ok)}
+.repbtn.mixed{color:var(--accent-soft-ink);background:var(--accent-soft);border-color:var(--accent)}
+.repbtn.bad{color:var(--bad-ink);background:var(--bad-soft);border-color:var(--bad)}
+.repbtn.wait{border-style:dashed}
+.repv{border-radius:12px;padding:10px 14px;font-size:15px;background:var(--accent-soft);color:var(--accent-soft-ink)}
+.repv b{display:block;font-size:16px}
+.repv.good{background:var(--ok-soft);color:var(--ok-ink)}
+.repv.bad{background:var(--bad-soft);color:var(--bad-ink)}
+.replist{list-style:none;margin:0;padding:0;font-size:14px}
+.replist li{padding:8px 0;border-bottom:1px solid var(--line)}
+.replist li:last-child{border-bottom:0}
+.replist small{display:block;color:var(--muted);font-size:12.5px}
+.repnote{color:var(--muted);font-size:12.5px;margin:0}
 .tag.hotel{background:var(--accent-soft);color:var(--accent-soft-ink);border-color:var(--accent-soft);font-weight:700}
 .tag.rate{color:var(--ink);font-weight:600}
 .tag{font-size:12px;font-weight:500;background:var(--bg);border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:0 10px}
@@ -569,8 +587,14 @@ table.cmp .cv{display:block;color:var(--muted);font-size:12px;margin-top:2px;ove
 </dialog>
 <dialog class="prof" id="prof" aria-labelledby="pName">
   <div class="profin">
-    <div class="profhead"><div><h2 id="pName"></h2><div class="psub" id="pSub"></div></div><button class="btn ghost" type="button" id="pClose">إغلاق</button></div>
+    <div class="profhead"><div><h2><span id="pName"></span> <button class="repbtn" type="button" id="pRep" hidden></button></h2><div class="psub" id="pSub"></div></div><button class="btn ghost" type="button" id="pClose">إغلاق</button></div>
     <div id="pBody" class="profin" style="padding:0"></div>
+  </div>
+</dialog>
+<dialog class="prof" id="repDlg" aria-labelledby="repName">
+  <div class="profin">
+    <div class="profhead"><div><h2 id="repName"></h2><div class="psub" id="repSub"></div></div><button class="btn ghost" type="button" id="repClose">إغلاق</button></div>
+    <div id="repBody" class="profin" style="padding:0"></div>
   </div>
 </dialog>
 <dialog class="prof wide" id="cmpDlg" aria-labelledby="cmpTitle">
@@ -737,6 +761,7 @@ function svg(pathD, viewBox){
   return s;
 }
 var STAR_D = "M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z";
+var REP_D = "M4 5h16v11H11l-4.5 4V16H4zM8 9h8M8 12h5";
 var WA_D = "M12 3a9 9 0 0 0-7.7 13.6L3 21l4.5-1.2A9 9 0 1 0 12 3z";
 
 function toast(msg){
@@ -935,6 +960,52 @@ function debounced(key, fn, ms){
 }
 function flush(key, fn){ clearTimeout(timers.get(key)); timers.delete(key); fn(); }
 
+/* ---------- reputation: what Google Maps visitors say, only for halls Faisal likes ---------- */
+var REP_V = {good:"سمعتها كويسة", mixed:"سمعتها كويسة مع ملاحظات", bad:"سمعتها تحتاج حذر"};
+function repWanted(id){ return pickOf(nameKey("فيصل"), id) === 1; }
+function paintRep(b, id, h){
+  var has = !!(h.rep && REP_V[h.rep.verdict]);
+  b.hidden = !repWanted(id);
+  b.className = "repbtn " + (has ? h.rep.verdict : "wait");
+  b.title = has ? "سمعتها في قوقل ماب: " + REP_V[h.rep.verdict] : "سمعتها في قوقل ماب: لسا ما انقرت المراجعات";
+  b.setAttribute("aria-label", b.title);
+}
+function openRep(id){
+  var h = state.halls.get(id); if (!h) return;
+  var p = h.rep, body = $("repBody");
+  $("repName").textContent = "سمعة " + (h.name || "القاعة");
+  body.textContent = "";
+  if (!p || !REP_V[p.verdict]){
+    $("repSub").textContent = "";
+    body.appendChild(el("p","repnote","Claude بيقرأ مراجعات قوقل ماب لهذي القاعة في التحديث القادم، ويحط الخلاصة هنا."));
+    openDlg($("repDlg")); return;
+  }
+  var num = function(n){ return (typeof n === "number" && isFinite(n)) ? n.toLocaleString("en-US") : ""; };
+  $("repSub").textContent = [p.read ? "انقرت " + num(p.read) + " مراجعة من " + num(p.total) : "", p.updated ? "آخر تحديث " + p.updated : ""].filter(Boolean).join(" · ");
+  var v = el("div","repv " + p.verdict);
+  v.appendChild(el("b", null, REP_V[p.verdict])); v.appendChild(document.createTextNode(String(p.summary || "")));
+  body.appendChild(v);
+  function list(title, arr){
+    if (!Array.isArray(arr) || !arr.length) return;
+    var s = el("section","psec"), ul = el("ul","replist"); s.appendChild(el("h3", null, title));
+    arr.forEach(function(x){
+      var li = el("li", null, String(typeof x === "string" ? x : (x && x.t) || ""));
+      if (x && x.n) li.appendChild(el("small", null, String(x.n)));
+      ul.appendChild(li);
+    });
+    s.appendChild(ul); body.appendChild(s);
+  }
+  list("انتبه له", p.bad);
+  list("يمدحون", p.good);
+  list("اسألهم قبل العربون", p.ask);
+  body.appendChild(el("p","repnote", (p.coverage ? p.coverage + " " : "") + "هذي خلاصة كلام زوار في قوقل ماب، وما تأكدنا منه من القاعة."));
+  openDlg($("repDlg"));
+}
+$("repClose").addEventListener("click", function(){ closeDlg($("repDlg")); });
+$("repDlg").addEventListener("click", function(ev){ if (ev.target === $("repDlg")) closeDlg($("repDlg")); });
+$("pRep").appendChild(svg(REP_D));
+$("pRep").addEventListener("click", function(){ openRep($("pRep").dataset.id); });
+
 /* ---------- card ---------- */
 function buildCard(id){
   var c = el("article","card");
@@ -953,6 +1024,10 @@ function buildCard(id){
   r.nameLink = el("a"); r.nameLink.target = "_blank"; r.nameLink.rel = "noopener";
   r.nameText = el("span");
   h3.appendChild(r.nameLink); h3.appendChild(r.nameText);
+  r.rep = el("button","repbtn"); r.rep.type = "button"; r.rep.hidden = true;
+  r.rep.appendChild(svg(REP_D));
+  r.rep.addEventListener("click", function(){ openRep(id); });
+  h3.appendChild(r.rep);
   r.tags = el("div","tags");
   title.appendChild(h3); title.appendChild(r.tags);
   top.appendChild(r.star); top.appendChild(title);
@@ -1094,6 +1169,7 @@ function patchCard(c, h){
   }
 
   if (act !== r.status) r.status.value = st;
+  paintRep(r.rep, c.dataset.id, h);
   r.sent.textContent = h.sentAt ? "آخر إرسال: " + h.sentAt : "";
   var pending = h.enrich === "pending";
   r.pend.hidden = !pending;
@@ -1543,6 +1619,7 @@ function openProfile(id){
   if (!h || !h.details) return;
   var d = h.details, body = $("pBody");
   $("pName").textContent = h.name || "";
+  $("pRep").dataset.id = id; paintRep($("pRep"), id, h);
   $("pSub").textContent = [h.area || "", d.updated ? "آخر تحديث " + d.updated : ""].filter(Boolean).join(" · ");
   body.textContent = "";
   function sec(title){ var s = el("section","psec"); s.appendChild(el("h3", null, title)); body.appendChild(s); return s; }
