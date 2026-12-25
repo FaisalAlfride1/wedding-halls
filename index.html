@@ -1940,18 +1940,24 @@ function buildOther(){
 }
 function renderCalc(){
   var act = document.activeElement, c = state.calc, sel = $("cHall");
-  var opts = [["","بدون تحديد قاعة"]];
+  /* favorites first, then the ones I liked, then the rest */
+  var opts = [["","بدون تحديد قاعة", -1]], GROUPS = ["المفضلة","أعجبتني","باقي القاعات"];
   Array.from(state.halls.entries())
     .sort(function(a, b){ return String(a[1].name || "").localeCompare(String(b[1].name || ""), "ar"); })
     .forEach(function(e){
       var h = e[1], st = h.status || "new";
       if ((st === "out" || st === "full") && e[0] !== c.hall) return;
-      opts.push([e[0], (h.name || "") + (typeof h.price === "number" ? " · " + fmtMoney(h.price) : " · بدون سعر")]);
+      opts.push([e[0], (h.name || "") + (typeof h.price === "number" ? " · " + fmtMoney(h.price) : " · بدون سعر"), h.fav ? 0 : (myPick(e[0]) === 1 ? 1 : 2)]);
     });
   var sig = JSON.stringify(opts);
   if (sel.dataset.sig !== sig && act !== sel){
     sel.dataset.sig = sig; sel.textContent = "";
-    opts.forEach(function(o){ var op = el("option", null, o[1]); op.value = o[0]; sel.appendChild(op); });
+    [-1, 0, 1, 2].forEach(function(g){
+      var rows = opts.filter(function(o){ return o[2] === g; }), box = sel;
+      if (!rows.length) return;
+      if (g >= 0){ box = el("optgroup"); box.label = GROUPS[g]; sel.appendChild(box); }
+      rows.forEach(function(o){ var op = el("option", null, o[1]); op.value = o[0]; box.appendChild(op); });
+    });
   }
   if (act !== sel) sel.value = state.halls.has(c.hall) ? c.hall : "";
   var h = (c.hall && state.halls.get(c.hall)) || null;
