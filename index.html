@@ -1947,7 +1947,7 @@ function renderCalc(){
     .forEach(function(e){
       var h = e[1], st = h.status || "new";
       if ((st === "out" || st === "full") && e[0] !== c.hall) return;
-      opts.push([e[0], (h.name || "") + (typeof h.price === "number" ? " · " + fmtMoney(h.price) : " · بدون سعر"), h.fav ? 0 : (myPick(e[0]) === 1 ? 1 : 2)]);
+      opts.push([e[0], (h.name || "") + (typeof h.price === "number" ? " · " + fmtMoney(h.price) : " · بدون سعر"), h.fav ? 0 : (myPick(e[0]) === 1 ? 1 : 2), typeof h.price === "number" ? h.price : Infinity]);
     });
   var sig = JSON.stringify(opts);
   if (sel.dataset.sig !== sig && act !== sel){
@@ -1955,6 +1955,7 @@ function renderCalc(){
     [-1, 0, 1, 2].forEach(function(g){
       var rows = opts.filter(function(o){ return o[2] === g; }), box = sel;
       if (!rows.length) return;
+      if (g === 2) rows.sort(function(x, y){ return x[3] === y[3] ? 0 : x[3] - y[3]; }); /* cheapest first, no price last */
       if (g >= 0){ box = el("optgroup"); box.label = GROUPS[g]; sel.appendChild(box); }
       rows.forEach(function(o){ var op = el("option", null, o[1]); op.value = o[0]; box.appendChild(op); });
     });
