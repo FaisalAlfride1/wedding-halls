@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>خريطة القاعات</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#F7F3EE">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
+<script>
+(function(){try{var t=localStorage.getItem("halls-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();
+</script>
+<style>
+:root{
+  --bg:#F7F3EE;--surface:#FFFFFF;--ink:#26211D;--muted:#6B625A;--line:#E6DED3;--line-strong:#D5CABC;
+  --accent:#F2A93B;--accent-ink:#8F5500;--accent-soft:#FBEBCB;--accent-soft-ink:#7A4A00;
+  --hi:#2F6B50;--mid:#9A5B00;--low:#A83A22;--pin-ink:#FFFFFF;--pin-edge:#FFFFFF;
+  --tile:saturate(.5) contrast(.95) brightness(1.03);--home:#26211D;--home-ink:#FFFFFF;
+  --ui:"Vazirmatn",Tahoma,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --bg:#171411;--surface:#1E1A17;--ink:#F3EDE6;--muted:#B3A89C;--line:#3A332D;--line-strong:#4A423A;
+  --accent-ink:#F7C56B;--accent-soft:#4A3610;--accent-soft-ink:#F7C56B;
+  --hi:#8FD0AE;--mid:#F5BC5C;--low:#F39A84;--pin-ink:#171411;--pin-edge:#171411;
+  --tile:invert(1) hue-rotate(180deg) saturate(.35) brightness(.85) contrast(.9);--home:#F3EDE6;--home-ink:#171411}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --bg:#171411;--surface:#1E1A17;--ink:#F3EDE6;--muted:#B3A89C;--line:#3A332D;--line-strong:#4A423A;
+  --accent-ink:#F7C56B;--accent-soft:#4A3610;--accent-soft-ink:#F7C56B;
+  --hi:#8FD0AE;--mid:#F5BC5C;--low:#F39A84;--pin-ink:#171411;--pin-edge:#171411;
+  --tile:invert(1) hue-rotate(180deg) saturate(.35) brightness(.85) contrast(.9);--home:#F3EDE6;--home-ink:#171411}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.65 var(--ui);-webkit-text-size-adjust:100%}
+button,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:16px 16px 40px;display:flex;flex-direction:column;gap:12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:24px;font-weight:800;margin:0;line-height:1.4}
+.btn{min-height:44px;padding:4px 14px;border:1px solid var(--line-strong);background:var(--surface);border-radius:99px;cursor:pointer;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;font-size:15px}
+.icon{width:44px;padding:0}
+.icon svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.side{display:flex;gap:8px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border:1px solid var(--line);background:var(--surface);border-radius:16px}
+.tabs button{border:0;background:none;border-radius:12px;min-height:48px;padding:4px;font-size:14px;font-weight:500;cursor:pointer;line-height:1.35}
+.tabs button[aria-selected="true"]{background:var(--accent-soft);color:var(--accent-soft-ink);font-weight:700}
+.bar{display:flex;gap:8px;overflow-x:auto;padding:2px;scrollbar-width:none}
+.bar::-webkit-scrollbar{display:none}
+.bar select,.bar button{flex:none;min-height:44px;border:1px solid var(--line-strong);background:var(--surface);border-radius:99px;padding:0 14px;font-size:14px;cursor:pointer;max-width:200px}
+.bar button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.box{position:relative;border:1px solid var(--line-strong);border-radius:18px;overflow:hidden;background:var(--surface);isolation:isolate}
+#map{height:min(54vh,520px);min-height:340px;direction:ltr;background:var(--line)}
+.leaflet-container{font-family:var(--ui)}
+.leaflet-tile-pane{filter:var(--tile)}
+.leaflet-control-attribution{font-size:10px;background:var(--surface)!important;color:var(--muted)!important}
+.leaflet-control-attribution a{color:var(--muted)!important}
+.leaflet-bar a{background:var(--surface)!important;color:var(--ink)!important;border-color:var(--line)!important;width:40px!important;height:40px!important;line-height:40px!important}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);align-items:center}
+.key i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-inline-end:5px;vertical-align:-1px}
+.seg{display:inline-flex;gap:2px;border:1px solid var(--line);border-radius:99px;padding:2px;background:var(--surface)}
+.seg button{border:0;background:none;border-radius:99px;min-height:36px;padding:0 12px;font-size:13px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-soft-ink);font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.hi{--c:var(--hi)}.mid{--c:var(--mid)}.low{--c:var(--low)}
+.pin{width:38px;height:38px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:var(--c);border:2px solid var(--pin-edge);display:grid;place-items:center;transition:transform .15s}
+.pin b{transform:rotate(45deg);font:700 13px/1 var(--mono);color:var(--pin-ink);direction:ltr}
+.pin.out{background:var(--surface);border:2px dashed var(--c)}
+.pin.out b{color:var(--ink)}
+.pin.on{transform:rotate(-45deg) scale(1.3);border-color:var(--accent)}
+.clu{width:42px;height:42px;border-radius:14px;background:var(--surface);border:2px solid var(--c);display:grid;place-items:center;font:700 14px/1 var(--ui);color:var(--ink)}
+.home{width:34px;height:34px;border-radius:12px;background:var(--home);color:var(--home-ink);display:grid;place-items:center;border:2px solid var(--pin-edge)}
+.home svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ring{font:700 11px/1 var(--ui);color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:99px;padding:4px 7px;white-space:nowrap;width:max-content;transform:translate(-50%,-50%)}
+.dis{display:flex;flex-direction:column;align-items:center;width:max-content;transform:translate(-50%,-50%);cursor:pointer}
+.dis span{display:grid;place-items:center;border-radius:50%;background:var(--c);color:var(--pin-ink);border:2px solid var(--pin-edge);font:700 15px/1 var(--mono)}
+.dis em{font:700 12px/1.3 var(--ui);background:var(--surface);color:var(--ink);border-radius:8px;padding:1px 7px;margin-top:-5px;border:1px solid var(--line-strong)}
+.dis.on em{background:var(--accent);color:#26211D;border-color:var(--accent)}
+.cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;scrollbar-width:thin}
+.cards .card{flex:0 0 min(300px,84%);scroll-snap-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+.card{border:1px solid var(--line);background:var(--surface);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;cursor:pointer}
+.card.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.card h3{margin:0;font-size:16px;font-weight:700;line-height:1.45}
+.card p{margin:0;font-size:13px;color:var(--muted)}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.nums div{background:var(--bg);border-radius:10px;padding:6px 8px;text-align:center}
+.nums b{display:block;font:700 17px/1.3 var(--mono);direction:ltr}
+.nums b.txt{font:700 14px/1.6 var(--ui);direction:rtl}
+.nums span{font-size:12px;color:var(--muted)}
+.nums .r b{color:var(--c)}
+.tags{display:flex;flex-wrap:wrap;gap:5px}
+.tags span{font-size:12px;border-radius:99px;padding:1px 9px;border:1px solid var(--line-strong)}
+.tags .st{background:var(--accent-soft);color:var(--accent-soft-ink);border-color:transparent;font-weight:700}
+.card a{color:var(--accent-ink);font-size:14px;font-weight:700;min-height:44px;display:inline-flex;align-items:center;align-self:flex-start;margin-bottom:-8px}
+.dlist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}
+.dlist button{display:grid;grid-template-columns:minmax(0,1fr) 62px 62px 74px;gap:6px;align-items:center;border:0;border-top:1px solid var(--line);background:none;padding:8px 14px;min-height:48px;text-align:start;cursor:pointer;font-size:14px}
+.dlist .hd{display:grid;grid-template-columns:minmax(0,1fr) 62px 62px 74px;gap:6px;padding:8px 14px;font-size:12px;color:var(--muted)}
+.dlist button[aria-expanded="true"]{background:var(--accent-soft)}
+.dlist b{font:700 14px/1.4 var(--mono);direction:ltr;text-align:start}
+.dlist strong{font-weight:700}
+#plot{padding:6px 4px;direction:ltr}
+#plot svg{display:block;width:100%;height:auto;overflow:visible}
+#plot text{font-family:var(--ui);fill:var(--ink)}
+#plot .ax{fill:var(--muted);font-size:12px}
+#plot .nm{font-size:12px;font-weight:500;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+#plot .pt{cursor:pointer}
+.note{margin:0;font-size:14px;color:var(--muted)}
+.empty{padding:18px;text-align:center;color:var(--muted)}
+@media (min-width:800px){.wrap{padding-top:24px}h1{font-size:30px}.tabs button{font-size:16px}#map{height:560px}}
+@media (prefers-reduced-motion:reduce){.pin{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>خريطة القاعات</h1>
+    <div class="side">
+      <a class="btn" href="./">القائمة</a>
+      <button class="btn icon" id="theme" type="button" aria-label="تبديل الوضع الداكن والفاتح"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="طريقة العرض">
+    <button role="tab" type="button" data-v="pins" aria-selected="true">1. كل قاعة<br>على الخريطة</button>
+    <button role="tab" type="button" data-v="dist" aria-selected="false">2. الأحياء</button>
+    <button role="tab" type="button" data-v="plot" aria-selected="false">3. المسافة<br>مقابل السعر</button>
+  </div>
+
+  <div class="bar" aria-label="تصفية">
+    <button type="button" id="fOut" aria-pressed="false">أظهر المستبعدة</button>
+    <select id="fKm" aria-label="المسافة"><option value="0">كل المسافات</option><option value="5">لين 5 كم</option><option value="10">لين 10 كم</option><option value="15">لين 15 كم</option></select>
+    <select id="fPrice" aria-label="السعر"><option value="0">كل الأسعار</option><option value="20000">لين 20 ألف</option><option value="30000">لين 30 ألف</option><option value="45000">لين 45 ألف</option></select>
+    <select id="fKind" aria-label="الأقسام"><option value="">كل الأقسام</option><option value="w">حريم بس</option><option value="b">قسمين أو غير مؤكد</option></select>
+    <select id="fSort" aria-label="الترتيب"><option value="km">الأقرب أول</option><option value="rate">الأعلى تقييم</option><option value="price">الأرخص أول</option></select>
+  </div>
+
+  <div class="row" id="legend">
+    <div class="seg" id="lab" role="group" aria-label="الرقم على الدبوس">
+      <button type="button" data-l="price" aria-pressed="true">السعر</button>
+      <button type="button" data-l="rate" aria-pressed="false">التقييم</button>
+      <button type="button" data-l="km" aria-pressed="false">المسافة</button>
+    </div>
+    <div class="key"><span class="hi"><i style="background:var(--c)"></i>4.5 وفوق</span><span class="mid"><i style="background:var(--c)"></i>4.2 إلى 4.4</span><span class="low"><i style="background:var(--c)"></i>أقل من 4.2</span></div>
+  </div>
+
+  <div class="box" id="mapBox"><div id="map"></div></div>
+  <div class="box" id="plotBox" hidden><div id="plot"></div></div>
+  <p class="note" id="note">جاري تحميل القاعات...</p>
+  <div id="list"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
+<script>
+(function(){
+"use strict";
+/* Page code only. Hall data, and the owner's private starting point, live in Firestore. */
+var KEY = "AIzaSyCt-e6MAAD8zE7PG669HtO34z9s6-w6DH8";
+var BASE = "https://firestore.googleapis.com/v1/projects/wedding-halls-ead52/databases/(default)/documents/";
+var ST = {"new":"لم أتواصل", sent:"بانتظار الرد", avail:"متاحة", full:"غير متاحة", visit:"للزيارة", booked:"تم الحجز", out:"مستبعدة"};
+var REP = {good:"سمعتها كويسة", mixed:"سمعتها عليها ملاحظات", bad:"سمعتها تحتاج حذر"};
+var SOUTH = 24.62;
+var S = {view:"pins", label:"price", out:false, halls:[], home:null, sel:null, dis:null};
+var $ = function(id){ return document.getElementById(id); };
+function el(t, c, x){ var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+function fv(v){
+  if (!v) return null;
+  if ("stringValue" in v) return v.stringValue; if ("integerValue" in v) return Number(v.integerValue);
+  if ("doubleValue" in v) return v.doubleValue; if ("booleanValue" in v) return v.booleanValue;
+  if ("mapValue" in v){ var o = {}, f = v.mapValue.fields || {}; for (var k in f) o[k] = fv(f[k]); return o; }
+  if ("arrayValue" in v) return (v.arrayValue.values || []).map(fv);
+  return null;
+}
+function obj(d){ var o = {}; for (var k in (d.fields || {})) o[k] = fv(d.fields[k]); o.id = d.name.split("/").pop(); return o; }
+async function all(col){
+  var out = [], t = "";
+  do { var r = await fetch(BASE + col + "?pageSize=300&key=" + KEY + (t ? "&pageToken=" + encodeURIComponent(t) : ""));
+    if (!r.ok) throw new Error(r.status); var j = await r.json(); (j.documents || []).forEach(function(d){ out.push(obj(d)); }); t = j.nextPageToken || ""; } while (t);
+  return out;
+}
+function ownerKey(){
+  try {
+    var m = /(?:^#|&)k=([A-Za-z0-9]{32,64})/.exec(location.hash || "");
+    if (m){ localStorage.setItem("halls-owner-key", m[1]); history.replaceState(null, "", location.pathname); return m[1]; }
+    var k = localStorage.getItem("halls-owner-key"); return /^[A-Za-z0-9]{32,64}$/.test(k || "") ? k : null;
+  } catch(e){ var n = /k=([A-Za-z0-9]{32,64})/.exec(location.hash || ""); return n ? n[1] : null; }
+}
+function kmBetween(a, b){
+  var R = 6371, p = Math.PI / 180, x = Math.sin((b.lat - a.lat) * p / 2), y = Math.sin((b.lng - a.lng) * p / 2);
+  return 2 * R * Math.asin(Math.sqrt(x * x + Math.cos(a.lat * p) * Math.cos(b.lat * p) * y * y));
+}
+function cls(r){ return r >= 4.5 ? "hi" : r >= 4.2 ? "mid" : "low"; }
+function short(n){
+  var s = String(n || "").replace(/\(.*?\)/g, " ").replace(/(و)?(لل|ال)(إ|ا|أ)حتفالات|(و)?(لل|ال)مناسبات|(و)?(لل|ال)مؤتمرات|(و)?(لل|ال)(أ|ا)فراح|(و)?(لل|ال)حفلات/g, " ")
+    .replace(/^\s*(قاعات|قاعة|قصر|منتجعات|منتجع|فندق)\s+/, "").replace(/^وقاعات\s+/, "").replace(/\s+/g, " ").trim();
+  return s || n;
+}
+function district(a){
+  var s = String(a || "").split(" - ")[0].replace(/\(.*?\)/g, "").trim();
+  if (s === "المعيزيلة" || s === "المعيزلية") s = "المعيزيلة";
+  return s || "غير محدد";
+}
+/* what the notes say about sections: one hall for women only, or not */
+function womenOnly(n){ n = String(n || "").trim(); return /(نساء|حريم)[^\n]{0,3}(فقط|بس)|قسم واحد\s*\(\s*نساء|قاعة وحدة حريم/.test(n) || n === "قسم واحد"; }
+function k(p){ return typeof p === "number" && p > 0 ? String(Math.round(p / 100) / 10).replace(/\.0$/, "") : null; }
+
+function pass(h){
+  if (!S.out && (h.status === "out" || h.status === "full")) return false;
+  var d = +$("fKm").value, p = +$("fPrice").value, w = $("fKind").value;
+  if (d && !(h.km != null && h.km <= d)) return false;
+  if (p && !(h.price > 0 && h.price <= p)) return false;
+  if (w === "w" && !h.women) return false;
+  if (w === "b" && h.women) return false;
+  return true;
+}
+function shown(){
+  var s = $("fSort").value, big = 1e9;
+  return S.halls.filter(pass).sort(function(a, b){
+    if (s === "rate") return (b.rating || 0) - (a.rating || 0) || (b.reviews || 0) - (a.reviews || 0);
+    if (s === "price") return (a.price || big) - (b.price || big);
+    return (a.km == null ? big : a.km) - (b.km == null ? big : b.km);
+  });
+}
+
+/* ---- map ---- */
+var map, pins, extra, marks = {};
+function initMap(){
+  map = L.map("map", {zoomControl:false, attributionControl:true, scrollWheelZoom:false}).setView([24.80, 46.75], 11);
+  L.control.zoom({position:"topleft"}).addTo(map);
+  map.attributionControl.setPrefix(false);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:18, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+  extra = L.layerGroup().addTo(map);
+  pins = L.markerClusterGroup({maxClusterRadius:24, showCoverageOnHover:false, spiderfyOnMaxZoom:true, spiderfyDistanceMultiplier:1.6, iconCreateFunction:function(c){
+    var best = Math.max.apply(null, c.getAllChildMarkers().map(function(m){ return m.h.rating || 0; }));
+    return L.divIcon({className:"", iconSize:[42,42], html:'<div class="clu ' + cls(best) + '">+' + c.getChildCount() + "</div>"});
+  }}).addTo(map);
+}
+function pinHtml(h){
+  var t = S.label === "price" ? (k(h.price) || "؟") : S.label === "rate" ? (h.rating ? (+h.rating).toFixed(1) : "؟") : (h.km == null ? "؟" : String(Math.round(h.km)));
+  if (t.length > 4) t = String(Math.round(+t));
+  return '<div class="pin ' + cls(h.rating || 0) + (h.status === "out" || h.status === "full" ? " out" : "") + (S.sel === h.id ? " on" : "") + '"><b>' + t + "</b></div>";
+}
+function icon(h){ return L.divIcon({className:"", iconSize:[38,38], iconAnchor:[19,42], html:pinHtml(h)}); }
+function drawHome(rings){
+  if (!S.home) return;
+  if (rings) [5,10,15].forEach(function(r){
+    L.circle(S.home, {radius:r * 1000, color:getComputedStyle(document.documentElement).getPropertyValue("--ink").trim(), weight:1.2, opacity:.45, dashArray:"4 5", fill:false, interactive:false}).addTo(extra);
+    L.marker([S.home.lat - r / 111.2, S.home.lng], {interactive:false, keyboard:false, icon:L.divIcon({className:"", iconSize:[0,0], html:'<div class="ring">' + r + " كم</div>"})}).addTo(extra);
+  });
+  L.marker(S.home, {zIndexOffset:900, title:"البيت", icon:L.divIcon({className:"", iconSize:[34,34], html:'<div class="home"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10.5V19h11v-8.5"/></svg></div>'})}).addTo(extra);
+}
+function fit(list){
+  var pts = list.map(function(h){ return [h.lat, h.lng]; }); if (S.home) pts.push([S.home.lat, S.home.lng]);
+  if (pts.length) map.fitBounds(pts, {padding:[34,34], maxZoom:13});
+}
+function drawPins(list, refit){
+  pins.clearLayers(); extra.clearLayers(); marks = {}; drawHome(true);
+  list.forEach(function(h){
+    var m = L.marker([h.lat, h.lng], {icon:icon(h), title:h.name, alt:h.name}); m.h = h; marks[h.id] = m;
+    m.on("click", function(){ select(h.id, "map"); }); pins.addLayer(m);
+  });
+  if (refit) fit(list);
+}
+function select(id, from){
+  var old = S.sel; S.sel = id;
+  [old, id].forEach(function(x){ var m = marks[x]; if (m) m.setIcon(icon(m.h)); });
+  document.querySelectorAll(".card").forEach(function(c){ c.classList.toggle("on", c.dataset.id === id); });
+  if (from === "map" || from === "plot"){ var c = document.querySelector('.card[data-id="' + CSS.escape(id) + '"]'); if (c) c.scrollIntoView({behavior:"smooth", block:"nearest", inline:"center"}); }
+  if (from === "card" && S.view === "pins" && marks[id]) pins.zoomToShowLayer(marks[id], function(){ map.panTo(marks[id].getLatLng()); });
+  if (S.view === "plot") drawPlot(shown());
+}
+
+/* ---- districts ---- */
+function groups(list){
+  var g = {}; list.forEach(function(h){ (g[h.dis] = g[h.dis] || []).push(h); });
+  return Object.keys(g).map(function(n){
+    var a = g[n], ps = a.map(function(h){ return h.price; }).filter(function(p){ return p > 0; }), c = {lat:0, lng:0};
+    a.forEach(function(h){ c.lat += h.lat / a.length; c.lng += h.lng / a.length; });
+    return {n:n, a:a, c:c, km:S.home ? kmBetween(S.home, c) : null, best:Math.max.apply(null, a.map(function(h){ return h.rating || 0; })), min:ps.length ? Math.min.apply(null, ps) : null};
+  }).sort(function(a, b){ return (a.km || 0) - (b.km || 0); });
+}
+function drawDistricts(gs, refit){
+  pins.clearLayers(); extra.clearLayers(); marks = {}; drawHome(true);
+  gs.forEach(function(g){
+    var d = 30 + Math.min(26, g.a.length * 3), w = el("div", "dis " + cls(g.best) + (S.dis === g.n ? " on" : "")), s = el("span", "", g.a.length);
+    s.style.width = s.style.height = d + "px"; w.append(s, el("em", "", g.n));
+    L.marker(g.c, {title:g.n, icon:L.divIcon({className:"", iconSize:[0,0], html:w.outerHTML})}).on("click", function(){ S.dis = S.dis === g.n ? null : g.n; render(false); }).addTo(extra);
+  });
+  if (refit) fit(gs.reduce(function(x, g){ return x.concat(g.a); }, []));
+}
+
+/* ---- distance against price ---- */
+function drawPlot(list){
+  var box = $("plot"), W = Math.max(320, box.clientWidth - 8), H = W < 600 ? 400 : 470, L0 = 16, R0 = 46, T0 = 26, B0 = 92, NS = "http://www.w3.org/2000/svg";
+  box.textContent = "";
+  if (!S.home){ box.append(el("p", "empty", "المسافات تظهر من رابط فيصل الخاص.")); return; }
+  var known = list.filter(function(h){ return h.price > 0; });
+  var X = Math.max(5, Math.ceil(Math.max.apply(null, [5].concat(list.map(function(h){ return h.km; }))) / 5) * 5);
+  var Y = Math.max(20000, Math.ceil(Math.max.apply(null, [20000].concat(known.map(function(h){ return h.price; }))) / 10000) * 10000);
+  var px = function(v){ return W - R0 - v / X * (W - L0 - R0); }, py = function(v){ return H - B0 - v / Y * (H - T0 - B0); };
+  var svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "كل نقطة قاعة: المسافة من البيت أفقيا والسعر عموديا");
+  function add(t, a, x){ var e = document.createElementNS(NS, t); for (var n in a) e.setAttribute(n, a[n]); if (x != null) e.textContent = x; svg.appendChild(e); return e; }
+  var step = Y > 60000 ? 20000 : 10000;
+  for (var y = 0; y <= Y; y += step){ add("line", {x1:L0, x2:W - R0, y1:py(y), y2:py(y), stroke:"var(--line)"}); add("text", {x:W - R0 + 8, y:py(y) + 4, "class":"ax"}, y / 1000); }
+  for (var v = 0; v <= X; v += (X > 25 ? 10 : 5)) add("text", {x:px(v), y:H - B0 + 18, "class":"ax", "text-anchor":"middle"}, v);
+  add("text", {x:W - 4, y:14, "class":"ax", "text-anchor":"end"}, "السعر بالألف");
+  add("text", {x:(W - R0 + L0) / 2, y:H - B0 + 36, "class":"ax", "text-anchor":"middle"}, "المسافة من البيت بالكيلو");
+  var by = H - 24; add("line", {x1:L0, x2:W - R0, y1:by - 18, y2:by - 18, stroke:"var(--line-strong)", "stroke-dasharray":"3 4"});
+  var pts = list.map(function(h){ return {h:h, x:px(h.km), y:h.price > 0 ? py(h.price) : by}; }), used = pts.map(function(p){ return [p.x - 9, p.y - 9, p.x + 9, p.y + 9]; });
+  var hit = function(b){ return b[0] < 2 || b[2] > W - R0 + 4 || b[1] < 16 || b[3] > H || used.some(function(u){ return b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1]; }); };
+  var labels = [];
+  pts.slice().sort(function(a, b){ return (b.h.id === S.sel) - (a.h.id === S.sel) || (a.h.status === "out") - (b.h.status === "out"); }).forEach(function(p){
+    var t = short(p.h.name), w = t.length * 6.4 + 4, o = [[p.x - w - 12, p.y - 8, "end", p.x - 12, p.y + 4], [p.x + 12, p.y - 8, "start", p.x + 12, p.y + 4], [p.x - w / 2, p.y - 26, "middle", p.x, p.y - 14], [p.x - w / 2, p.y + 11, "middle", p.x, p.y + 23]];
+    for (var i = 0; i < o.length; i++){ var b = [o[i][0], o[i][1], o[i][0] + w, o[i][1] + 16]; if (!hit(b)){ used.push(b); labels.push([t, o[i]]); break; } }
+  });
+  pts.forEach(function(p){
+    var out = p.h.status === "out" || p.h.status === "full", g = add("g", {"class":"pt " + cls(p.h.rating || 0), tabindex:0, role:"button", "aria-label":p.h.name});
+    var c = document.createElementNS(NS, "circle"), z = document.createElementNS(NS, "circle"), ti = document.createElementNS(NS, "title"); ti.textContent = p.h.name;
+    [["cx", p.x], ["cy", p.y], ["r", p.h.id === S.sel ? 10 : 7], ["fill", out ? "var(--surface)" : "var(--c)"], ["stroke", p.h.id === S.sel ? "var(--accent)" : out ? "var(--c)" : "var(--surface)"], ["stroke-width", p.h.id === S.sel ? 4 : 2]].forEach(function(a){ c.setAttribute(a[0], a[1]); });
+    [["cx", p.x], ["cy", p.y], ["r", 18], ["fill", "transparent"]].forEach(function(a){ z.setAttribute(a[0], a[1]); });
+    g.append(ti, c, z); g.addEventListener("click", function(){ select(p.h.id, "plot"); }); g.addEventListener("keydown", function(e){ if (e.key === "Enter") select(p.h.id, "plot"); });
+  });
+  labels.forEach(function(l){ add("text", {x:l[1][3], y:l[1][4], "class":"nm", "text-anchor":l[1][2], direction:"ltr", "pointer-events":"none"}, l[0]); });
+  add("text", {x:W - R0 + 8, y:by + 4, "class":"ax"}, "بدون");
+  box.appendChild(svg);
+}
+
+/* ---- cards ---- */
+function card(h){
+  var c = el("div", "card" + (S.sel === h.id ? " on" : "")); c.dataset.id = h.id;
+  var top = el("div"); top.append(el("h3", "", h.name), el("p", "", h.dis)); c.append(top);
+  var n = el("div", "nums"), p = k(h.price);
+  [["", h.km == null ? "-" : h.km.toFixed(1), "كم من البيت"], ["r " + cls(h.rating || 0), h.rating ? (+h.rating).toFixed(1) : "-", h.reviews ? Number(h.reviews).toLocaleString("en-US") + " تقييم" : "التقييم"], ["", p || "ما ردوا", p ? "ألف ريال" : "السعر"]].forEach(function(x){
+    var d = el("div", x[0]), b = el("b", /\d|^-$/.test(x[1]) ? "" : "txt", x[1]); d.append(b, el("span", "", x[2])); n.append(d);
+  });
+  c.append(n);
+  var t = el("div", "tags"); t.append(el("span", "st", ST[h.status] || ST["new"]));
+  if (h.women) t.append(el("span", "", "حريم بس"));
+  if (h.rep && REP[h.rep.verdict]) t.append(el("span", "", REP[h.rep.verdict]));
+  if (h.likes) t.append(el("span", "", "أعجبت " + h.likes));
+  c.append(t);
+  if (/^https:\/\//.test(h.maps || "")){ var a = el("a", "", "افتحها في قوقل ماب"); a.href = h.maps; a.target = "_blank"; a.rel = "noopener"; a.addEventListener("click", function(e){ e.stopPropagation(); }); c.append(a); }
+  c.addEventListener("click", function(){ select(h.id, "card"); });
+  return c;
+}
+
+function render(refit){
+  var list = shown(), v = S.view, box = $("list"); box.textContent = "";
+  $("mapBox").hidden = v === "plot"; $("plotBox").hidden = v !== "plot"; $("lab").hidden = v !== "pins";
+  $("fSort").hidden = v !== "pins";
+  var hint = v === "pins" ? (S.label === "price" ? "الرقم هو السعر بالألف، و؟ يعني ما وصل سعر." : S.label === "rate" ? "الرقم هو تقييم قوقل." : "الرقم هو المسافة بالكيلو.") + " اضغط دبوس تطلع بطاقته."
+    : v === "dist" ? "الرقم هو عدد القاعات في الحي، واللون أعلى تقييم فيه. اضغط الحي تطلع قاعاته." : "كل ما كانت القاعة أقرب لليمين وتحت، فهي أقرب وأرخص. اضغط نقطة تطلع بطاقتها.";
+  $("note").textContent = list.length + " قاعة. " + hint + (S.home ? " المسافة خط مستقيم، والطريق أطول شوي." : "");
+  if (!list.length){ box.append(el("p", "empty", "ما فيه قاعات بهالتصفية. وسّع المسافة أو السعر.")); }
+  if (v === "pins"){
+    map.invalidateSize(); drawPins(list, refit);
+    var w = el("div", "cards"); list.forEach(function(h){ w.append(card(h)); }); if (list.length) box.append(w);
+  } else if (v === "dist"){
+    map.invalidateSize(); var gs = groups(list); drawDistricts(gs, refit);
+    var d = el("div", "dlist"), hd = el("div", "hd"); ["الحي", "كم", "أعلى تقييم", "أرخص (ألف)"].forEach(function(x){ hd.append(el("span", "", x)); }); d.append(hd);
+    gs.forEach(function(g){
+      var b = el("button"); b.type = "button"; b.setAttribute("aria-expanded", S.dis === g.n);
+      var s = el("span"); s.append(el("strong", "", g.n), document.createTextNode(" (" + g.a.length + ")"));
+      b.append(s, el("b", "", g.km == null ? "-" : g.km.toFixed(1)), el("b", "", g.best ? g.best.toFixed(1) : "-"), el("b", "", k(g.min) || "-"));
+      b.addEventListener("click", function(){ S.dis = S.dis === g.n ? null : g.n; render(false); }); d.append(b);
+      if (S.dis === g.n){ var r = el("div", "grid"); r.style.padding = "10px"; g.a.forEach(function(h){ r.append(card(h)); }); d.append(r); }
+    });
+    if (list.length) box.append(d);
+  } else {
+    drawPlot(list); var c = el("div", "cards"); list.forEach(function(h){ c.append(card(h)); }); if (list.length) box.append(c);
+  }
+}
+
+document.querySelectorAll(".tabs button").forEach(function(b){ b.addEventListener("click", function(){
+  S.view = b.dataset.v; document.querySelectorAll(".tabs button").forEach(function(x){ x.setAttribute("aria-selected", x === b); }); render(true);
+}); });
+$("lab").addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b) return; S.label = b.dataset.l; this.querySelectorAll("button").forEach(function(x){ x.setAttribute("aria-pressed", x === b); }); render(false); });
+$("fOut").addEventListener("click", function(){ S.out = !S.out; this.setAttribute("aria-pressed", S.out); render(true); });
+["fKm","fPrice","fKind"].forEach(function(i){ $(i).addEventListener("change", function(){ render(true); }); });
+$("fSort").addEventListener("change", function(){ render(false); });
+$("theme").addEventListener("click", function(){
+  var t = document.documentElement.getAttribute("data-theme"), dark = t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches, n = dark ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", n); try { localStorage.setItem("halls-theme", n); } catch(e){} render(false);
+});
+var rz; addEventListener("resize", function(){ clearTimeout(rz); rz = setTimeout(function(){ if (S.view === "plot") drawPlot(shown()); }, 150); });
+
+(async function(){
+  try {
+    initMap();
+    var key = ownerKey(), r = await Promise.all([all("halls"), all("votes").catch(function(){ return []; }), key ? fetch(BASE + "private/" + key + "-home?key=" + KEY).then(function(x){ return x.ok ? x.json() : null; }).catch(function(){ return null; }) : null]);
+    if (r[2] && r[2].fields){ var h0 = obj(r[2]); if (h0.lat && h0.lng) S.home = {lat:h0.lat, lng:h0.lng}; }
+    if (!S.home){ $("fKm").hidden = true; $("lab").querySelector('[data-l="km"]').hidden = true; }
+    S.halls = r[0].filter(function(h){ return h.lat && h.lng && h.lat >= SOUTH; });
+    S.halls.forEach(function(h){
+      h.status = h.status || "new"; h.dis = district(h.area); h.women = womenOnly(h.notes); h.km = S.home ? kmBetween(S.home, h) : null;
+      h.likes = r[1].filter(function(v){ return v.picks && v.picks[h.id] === 1; }).length;
+    });
+    render(true);
+  } catch(e){ $("note").textContent = "تعذر تحميل الخريطة. تأكد من الاتصال وأعد فتح الصفحة."; }
+})();
+})();
+</script>
+</body>
+</html>
