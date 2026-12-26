@@ -340,7 +340,7 @@ function card(h){
   var c = el("div", "card" + (S.sel === h.id ? " on" : "")); c.dataset.id = h.id;
   var top = el("div"); top.append(el("h3", "", h.name), el("p", "", h.dis)); c.append(top);
   var n = el("div", "nums"), p = k(h.price);
-  [["", h.km == null ? "-" : h.km.toFixed(1), "كم من البيت"], ["r " + cls(h.rating || 0), h.rating ? (+h.rating).toFixed(1) : "-", h.reviews ? Number(h.reviews).toLocaleString("en-US") + " تقييم" : "التقييم"], ["", p || "ما ردوا", p ? "ألف ريال" : "السعر"]].forEach(function(x){
+  [["", h.km == null ? "-" : h.km.toFixed(1), "كم من البيت"], ["r " + cls(h.rating || 0), h.rating ? (+h.rating).toFixed(1) : "-", h.reviews ? Number(h.reviews).toLocaleString("en-US") + " تقييم" : "التقييم"], ["", p || "ما وصل", p ? "ألف ريال" : "السعر"]].forEach(function(x){
     var d = el("div", x[0]), b = el("b", /\d|^-$/.test(x[1]) ? "" : "txt", x[1]); d.append(b, el("span", "", x[2])); n.append(d);
   });
   c.append(n);
