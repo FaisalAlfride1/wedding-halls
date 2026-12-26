@@ -61,6 +61,7 @@ h1{font-size:24px;font-weight:800;margin:0;line-height:1.4}
 .leaflet-control-attribution{font-size:10px;background:var(--surface)!important;color:var(--muted)!important}
 .leaflet-control-attribution a{color:var(--muted)!important}
 .leaflet-bar a{background:var(--surface)!important;color:var(--ink)!important;border-color:var(--line)!important;width:40px!important;height:40px!important;line-height:40px!important}
+.allbtn{position:absolute;top:10px;right:10px;z-index:500;min-height:40px;font-size:14px;font-weight:700}
 .key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);align-items:center}
 .key i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-inline-end:5px;vertical-align:-1px}
 .seg{display:inline-flex;gap:2px;border:1px solid var(--line);border-radius:99px;padding:2px;background:var(--surface)}
@@ -78,8 +79,8 @@ h1{font-size:24px;font-weight:800;margin:0;line-height:1.4}
 .home svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .ring{direction:rtl;font:700 11px/1 var(--ui);color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:99px;padding:4px 7px;white-space:nowrap;width:max-content;transform:translate(-50%,-50%)}
 .dis{direction:rtl;display:flex;flex-direction:column;align-items:center;width:max-content;transform:translate(-50%,-50%);cursor:pointer}
-.dis span{display:grid;place-items:center;border-radius:50%;background:var(--c);color:var(--pin-ink);border:2px solid var(--pin-edge);font:700 15px/1 var(--mono)}
-.dis em{font:700 12px/1.3 var(--ui);background:var(--surface);color:var(--ink);border-radius:8px;padding:1px 7px;margin-top:-5px;border:1px solid var(--line-strong)}
+.dis span{display:grid;place-items:center;border-radius:50%;background:var(--c);color:var(--pin-ink);border:2px solid var(--pin-edge);font:700 14px/1 var(--mono)}
+.dis em{font:700 11px/1.3 var(--ui);background:var(--surface);color:var(--ink);border-radius:8px;padding:1px 7px;margin-top:-5px;border:1px solid var(--line-strong)}
 .dis.on em{background:var(--accent);color:#26211D;border-color:var(--accent)}
 .cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;scrollbar-width:thin}
 .cards .card{flex:0 0 min(300px,84%);scroll-snap-align:center}
@@ -149,7 +150,7 @@ h1{font-size:24px;font-weight:800;margin:0;line-height:1.4}
     <div class="key"><span class="hi"><i style="background:var(--c)"></i>4.5 وفوق</span><span class="mid"><i style="background:var(--c)"></i>4.2 إلى 4.4</span><span class="low"><i style="background:var(--c)"></i>أقل من 4.2</span></div>
   </div>
 
-  <div class="box" id="mapBox"><div id="map"></div></div>
+  <div class="box" id="mapBox"><div id="map"></div><button class="btn allbtn" id="allBtn" type="button" hidden>أظهر البعيدة</button></div>
   <div class="box" id="plotBox" hidden><div id="plot"></div></div>
   <p class="note" id="note">جاري تحميل القاعات...</p>
   <div id="list"></div>
@@ -231,7 +232,7 @@ function shown(){
 /* ---- map ---- */
 var map, pins, extra, marks = {};
 function initMap(){
-  map = L.map("map", {zoomControl:false, attributionControl:true, scrollWheelZoom:false}).setView([24.80, 46.75], 11);
+  map = L.map("map", {zoomControl:false, attributionControl:true, scrollWheelZoom:false, zoomSnap:.25, zoomDelta:.75}).setView([24.80, 46.75], 11);
   L.control.zoom({position:"topleft"}).addTo(map);
   map.attributionControl.setPrefix(false);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:18, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
@@ -255,9 +256,12 @@ function drawHome(rings){
   });
   L.marker(S.home, {zIndexOffset:900, title:"البيت", icon:L.divIcon({className:"", iconSize:[34,34], html:'<div class="home"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10.5V19h11v-8.5"/></svg></div>'})}).addTo(extra);
 }
-function fit(list){
+function fit(list, whole){
+  /* open on the halls near home, where most of them sit; the button brings the rest */
+  var near = S.home && !whole ? list.filter(function(h){ return h.km <= 12; }) : [], some = near.length >= 4 && near.length < list.length;
+  $("allBtn").hidden = !some; if (some) list = near;
   var pts = list.map(function(h){ return [h.lat, h.lng]; }); if (S.home) pts.push([S.home.lat, S.home.lng]);
-  if (pts.length) map.fitBounds(pts, {padding:[34,34], maxZoom:13});
+  if (pts.length) map.fitBounds(pts, {paddingTopLeft:[24,48], paddingBottomRight:[24,16], maxZoom:13});
 }
 function drawPins(list, refit){
   pins.clearLayers(); extra.clearLayers(); marks = {}; drawHome(true);
@@ -288,7 +292,7 @@ function groups(list){
 function drawDistricts(gs, refit){
   pins.clearLayers(); extra.clearLayers(); marks = {}; drawHome(true);
   gs.forEach(function(g){
-    var d = 30 + Math.min(26, g.a.length * 3), w = el("div", "dis " + cls(g.best) + (S.dis === g.n ? " on" : "")), s = el("span", "", g.a.length);
+    var d = 26 + Math.min(24, g.a.length * 2), w = el("div", "dis " + cls(g.best) + (S.dis === g.n ? " on" : "")), s = el("span", "", g.a.length);
     s.style.width = s.style.height = d + "px"; w.append(s, el("em", "", g.n));
     L.marker(g.c, {title:g.n, icon:L.divIcon({className:"", iconSize:[0,0], html:w.outerHTML})}).on("click", function(){ S.dis = S.dis === g.n ? null : g.n; render(false); }).addTo(extra);
   });
@@ -384,6 +388,7 @@ $("lab").addEventListener("click", function(e){ var b = e.target.closest("button
 $("fOut").addEventListener("click", function(){ S.out = !S.out; this.setAttribute("aria-pressed", S.out); render(true); });
 ["fKm","fPrice","fKind"].forEach(function(i){ $(i).addEventListener("change", function(){ render(true); }); });
 $("fSort").addEventListener("change", function(){ render(false); });
+$("allBtn").addEventListener("click", function(){ fit(shown(), true); });
 $("theme").addEventListener("click", function(){
   var t = document.documentElement.getAttribute("data-theme"), dark = t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches, n = dark ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", n); try { localStorage.setItem("halls-theme", n); } catch(e){} render(false);
