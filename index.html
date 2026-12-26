@@ -240,6 +240,11 @@ select{border:1px solid var(--line-strong);background:var(--surface);border-radi
 .replist li{padding:8px 0;border-bottom:1px solid var(--line)}
 .replist li:last-child{border-bottom:0}
 .replist small{display:block;color:var(--muted);font-size:12.5px}
+.reptime{display:grid;gap:6px;font-size:14px}
+.reprow{display:grid;grid-template-columns:104px minmax(0,1fr) 44px;gap:10px;align-items:center}
+.reptrack{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.reptrack i{display:block;height:100%;border-radius:99px;background:var(--bad)}
+.reprow b{font-family:var(--font-mono);font-weight:500;direction:ltr;text-align:right}
 .repnote{color:var(--muted);font-size:12.5px;margin:0}
 .tag.hotel{background:var(--accent-soft);color:var(--accent-soft-ink);border-color:var(--accent-soft);font-weight:700}
 .tag.rate{color:var(--ink);font-weight:600}
@@ -1033,7 +1038,23 @@ function openRep(id){
     });
     s.appendChild(ul); body.appendChild(s);
   }
-  list("انتبه له", p.bad);
+  /* complaints by age: the share of 1 and 2 star reviews in each period */
+  var tm = p.time;
+  if (tm && Array.isArray(tm.p) && tm.p.length){
+    var ts = el("section","psec"), tb = el("div","reptime"), top = Math.max.apply(null, tm.p.map(function(x){ return x.n ? x.neg / x.n : 0; }).concat([0.15]));
+    ts.appendChild(el("h3", null, "التقييمات السلبية مع الوقت" + (tm.trend ? ": " + tm.trend : "")));
+    tm.p.forEach(function(x){
+      if (!x || !x.n) return;
+      var r = x.neg / x.n, row = el("div","reprow"), bar = el("i"); bar.style.width = Math.max(2, r / top * 100) + "%";
+      var tr = el("span","reptrack"); tr.appendChild(bar);
+      row.appendChild(el("span", null, x.t)); row.appendChild(tr); row.appendChild(el("b", null, Math.round(r * 100) + "%"));
+      row.title = num(x.neg) + " من " + num(x.n) + " تقييم"; tb.appendChild(row);
+    });
+    ts.appendChild(tb); if (tm.note) ts.appendChild(el("p","repnote", tm.note)); body.appendChild(ts);
+  }
+  var bads = Array.isArray(p.bad) ? p.bad : [], olds = bads.filter(function(x){ return x && x.old; });
+  list(olds.length || tm ? "لسا تتكرر (آخر 11 شهر)" : "انتبه له", bads.filter(function(x){ return !(x && x.old); }));
+  list("قديمة، من سنة وأكثر", olds);
   list("يمدحون", p.good);
   list("اسألهم قبل العربون", p.ask);
   body.appendChild(el("p","repnote", (p.coverage ? p.coverage + " " : "") + "هذي خلاصة كلام زوار في قوقل ماب، وما تأكدنا منه من القاعة."));
